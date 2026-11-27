@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { TuringError, type TuringErrorKind } from '@/server/platform/errors';
+import { getRequestContext } from '@/server/platform/request-context';
 
 type HttpStatus = 400 | 401 | 403 | 404 | 409 | 422 | 500;
 
@@ -65,9 +66,15 @@ function mapError(error: unknown, requestId?: string): ErrorResponse {
  * @returns A JSON response containing the stable error body and HTTP status.
  */
 export function createErrorResponse(error: unknown): Response {
-    const response = mapError(error);
-
-    return NextResponse.json(response.body, {
+    const requestId = getRequestContext()?.requestId;
+    const response = mapError(error, requestId);
+    const httpResponse = NextResponse.json(response.body, {
         status: response.status,
     });
+
+    if (requestId !== undefined) {
+        httpResponse.headers.set('x-request-id', requestId);
+    }
+
+    return httpResponse;
 }
