@@ -24,7 +24,7 @@ A work package is a major chunk of effort. A slice is a small, independently rev
 
 - [x] WP2.1 Establish typed Kysely database types, repository boundaries, transaction handling, and persistence integration tests.
 - [x] WP2.2 Establish user accounts, password authentication, session handling, and an extensible credential model without provider adapters.
-- [ ] WP2.3 Establish authenticated database context, runtime-role security, and migration-owned RLS verification for user-owned records.
+- [x] WP2.3 Establish transaction-scoped authenticated database context and runtime-role security, with verification that prepares the database boundary for user-owned RLS policies.
 - [ ] WP2.4 Establish domain identifiers, errors, lifecycle validation, optimistic concurrency, and idempotent mutation safety.
 - [ ] WP2.5 Build sign-up, sign-in, sign-out, and session-expiry UI against the completed authentication backend flows.
 

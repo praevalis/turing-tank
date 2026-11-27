@@ -13,6 +13,7 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'turing_app') \gexec
 
 SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database()) \gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO turing_migrate, turing_app', current_database()) \gexec
+SELECT format('GRANT CREATE ON DATABASE %I TO turing_migrate', current_database()) \gexec
 
 CREATE SCHEMA IF NOT EXISTS turing_meta AUTHORIZATION turing_migrate;
 REVOKE ALL ON SCHEMA turing_meta FROM PUBLIC;

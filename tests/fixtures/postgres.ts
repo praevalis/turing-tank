@@ -6,13 +6,14 @@ import { migrateDatabase } from '@scripts/database/migration-runner';
 export interface TestDatabase {
     applicationUrl: string;
     container: StartedPostgreSqlContainer;
+    migrationUrl: string;
     ownerUrl: string;
 }
 
 /**
  * Starts a disposable PostgreSQL database with the project's roles and migrations.
  *
- * @returns Owner and application connection URLs plus the running container.
+ * @returns Owner, migration, and application connection URLs plus the running container.
  */
 export async function startTestDatabase(): Promise<TestDatabase> {
     const container = await new PostgreSqlContainer('postgres:19-alpine')
@@ -21,14 +22,16 @@ export async function startTestDatabase(): Promise<TestDatabase> {
         .withPassword('test-owner-password')
         .start();
     const ownerUrl = container.getConnectionUri();
+    const migrationUrl = createRoleUrl(ownerUrl, 'turing_migrate', 'test-migrate-password');
 
     try {
         await createDatabaseRoles(ownerUrl);
-        await migrateDatabase(ownerUrl);
+        await migrateDatabase(migrationUrl);
 
         return {
             applicationUrl: createRoleUrl(ownerUrl, 'turing_app', 'test-app-password'),
             container,
+            migrationUrl,
             ownerUrl,
         };
     } catch (error: unknown) {
@@ -62,6 +65,21 @@ async function createDatabaseRoles(databaseUrl: string): Promise<void> {
             END
             $$;
         `);
+        await pool.query(`
+            DO $$
+            BEGIN
+                EXECUTE format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database());
+                EXECUTE format(
+                    'GRANT CONNECT ON DATABASE %I TO turing_migrate, turing_app',
+                    current_database()
+                );
+                EXECUTE format('GRANT CREATE ON DATABASE %I TO turing_migrate', current_database());
+            END
+            $$;
+        `);
+        await pool.query('CREATE SCHEMA IF NOT EXISTS turing_meta AUTHORIZATION turing_migrate');
+        await pool.query('REVOKE ALL ON SCHEMA turing_meta FROM PUBLIC');
+        await pool.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
     } finally {
         await pool.end();
     }
