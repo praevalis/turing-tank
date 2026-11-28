@@ -5,7 +5,7 @@ export function RehearsalSection() {
     return (
         <section
             aria-labelledby="rehearsal-title"
-            className="public-page-container grid gap-8 pt-10 pb-16 md:gap-9 md:pt-14 md:pb-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-16 lg:py-22 lg:pb-34 xl:gap-24"
+            className="public-page-container grid gap-8 pt-10 pb-16 md:gap-9 md:pt-12 md:pb-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-16 lg:py-20 lg:pb-32 xl:gap-28"
             id="rehearsal-section"
         >
             <div className="lg:order-2">

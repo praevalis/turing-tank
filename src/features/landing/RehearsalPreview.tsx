@@ -4,7 +4,7 @@ export function RehearsalPreview() {
     return (
         <div
             aria-label="Example live rehearsal"
-            className="overflow-hidden rounded-frame border border-[#3e414e] bg-surface shadow-[0_26px_65px_#080a1199]"
+            className="overflow-hidden rounded-xl bg-surface shadow-[0_26px_65px_#080a1199]"
             role="group"
         >
             <div className="flex items-center justify-between gap-5 bg-surface-raised px-5 py-4 md:px-7 md:py-5">
@@ -32,18 +32,18 @@ export function RehearsalPreview() {
                     <Image alt="" height={24} src="/illustrations/voice-bars.svg" width={36} />
                     The panel follows up
                 </div>
-                <h3 className="mt-6 max-w-[22ch] font-display text-2xl leading-tight font-medium tracking-tight md:text-3xl lg:text-4xl">
+                <h3 className="mt-6 max-w-[22ch] font-display text-2xl font-medium tracking-tight md:text-3xl lg:text-4xl">
                     What shows referrals will work{' '}
                     <em className="not-italic text-[#c5a7bf]">beyond your first customers?</em>
                 </h3>
             </div>
-            <div className="bg-[#292934] px-5 py-5 text-sm leading-snug md:flex md:gap-4 md:px-9 md:text-base">
+            <div className="bg-[#292934] px-5 py-5 text-sm md:flex md:gap-4 md:px-9 md:text-base">
                 <span className="shrink-0 font-bold text-[#c5a7bf]">You said</span>
                 <p className="mt-1 text-[#e4dce2] md:mt-0">
                     “Our early customers will refer people they know.”
                 </p>
             </div>
-            <div className="m-4 flex items-center justify-between gap-3 rounded-panel bg-[#242532] py-2 pr-2 pl-4 text-sm text-[#afaab7] ring-2 ring-accent-light/25 md:mx-7 md:mt-5 md:mb-6 md:pl-5 md:text-base">
+            <div className="m-4 flex items-center justify-between gap-3 rounded-md bg-[#242532] py-2 pr-2 pl-4 text-sm text-[#afaab7] md:mx-7 md:mt-5 md:mb-6 md:pl-5 md:text-base">
                 <span>Answer the panel…</span>
                 <span
                     aria-hidden="true"

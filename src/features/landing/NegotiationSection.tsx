@@ -5,7 +5,7 @@ export function NegotiationSection() {
     return (
         <section
             aria-labelledby="negotiation-title"
-            className="public-page-container grid gap-8 pb-16 md:gap-9 md:pb-24 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:items-center lg:gap-16 lg:pt-10 lg:pb-36 xl:gap-24"
+            className="public-page-container grid gap-8 pb-16 md:gap-9 md:pb-20 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:items-center lg:gap-16 lg:pt-10 lg:pb-32 xl:gap-28"
             id="negotiation-section"
         >
             <SectionIntro id="negotiation-title" title="Then the terms enter the room">

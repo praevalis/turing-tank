@@ -11,9 +11,6 @@
     --color-ink-muted: #bdb7bd;
     --color-paper: #e9e3e5;
     --color-paper-ink: #211e25;
-    --radius-frame: 0.25rem;
-    --radius-control: 0.4375rem;
-    --radius-panel: 0.625rem;
     --container-page: 86rem;
 }
 
@@ -23,16 +20,10 @@
 }
 
 @utility public-page-container {
-    width: min(calc(100% - 2.5rem), var(--container-page));
+    width: 100%;
+    max-width: calc(var(--container-page) + 7rem);
     margin-inline: auto;
-
-    @media (min-width: 48rem) {
-        width: min(calc(100% - 4rem), var(--container-page));
-    }
-
-    @media (min-width: 64rem) {
-        width: min(calc(100% - 7rem), var(--container-page));
-    }
+    @apply px-5 md:px-8 lg:px-14;
 }
 
 @layer base {
@@ -45,6 +36,6 @@
 
     :focus-visible {
         outline: 3px solid var(--color-accent-light);
-        outline-offset: 3px;
+        outline-offset: 4px;
     }
 }
