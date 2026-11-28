@@ -14,8 +14,42 @@ services:
         ports:
             - '${DATABASE_PORT:-5432}:5432'
         volumes:
-            - turing_tank_postgres_data:/var/lib/postgresql/data
+            # PostgreSQL 18+ keeps data in a versioned directory below this mount.
+            - turing_tank_postgres_data:/var/lib/postgresql
             - ./infra/database/bootstrap/bootstrap-roles.sh:/docker-entrypoint-initdb.d/bootstrap-roles.sh:ro
+
+    migrate:
+        image: node:24-alpine
+        depends_on:
+            postgres:
+                condition: service_healthy
+        working_dir: /workspace
+        environment:
+            CI: 'true'
+            DATABASE_HOST: postgres
+            DATABASE_PORT: 5432
+            DATABASE_NAME: ${DATABASE_NAME:-turing_tank}
+            DATABASE_USER: turing_migrate
+            DATABASE_PASSWORD: ${DATABASE_PASSWORD:-change-me}
+            DATABASE_SSL: 'false'
+        volumes:
+            - ./package.json:/workspace/package.json:ro
+            - ./pnpm-lock.yaml:/workspace/pnpm-lock.yaml:ro
+            - ./pnpm-workspace.yaml:/source/pnpm-workspace.yaml:ro
+            - ./tsconfig.json:/workspace/tsconfig.json:ro
+            - ./scripts:/workspace/scripts:ro
+            - ./src:/workspace/src:ro
+            - ./infra/database/migrations:/workspace/infra/database/migrations:ro
+            - turing_tank_migrate_node_modules:/workspace/node_modules
+            - turing_tank_migrate_pnpm_store:/pnpm-store
+        command:
+            [
+                'sh',
+                '-ec',
+                'cp /source/pnpm-workspace.yaml /workspace/pnpm-workspace.yaml && corepack pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm-store && ./node_modules/.bin/tsx scripts/database/migrate.ts',
+            ]
 
 volumes:
     turing_tank_postgres_data:
+    turing_tank_migrate_node_modules:
+    turing_tank_migrate_pnpm_store:
