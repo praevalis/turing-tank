@@ -27,18 +27,18 @@ A work package is a major chunk of effort. A slice is a small, independently rev
 - [x] WP2.3 Establish transaction-scoped authenticated database context and runtime-role security, with verification that prepares the database boundary for user-owned RLS policies.
 - [x] WP2.4 Build sign-up, sign-in, sign-out, and account UI against the completed authentication backend flows.
 
-## WP3: Pitch Intake, Assets, and Claims
+## WP3: Session-led Pitch Intake, Assets, and Claims
 
 - [x] WP3.1 Establish pitch, asset, and claim domain records, PostgreSQL persistence, ownership enforcement, and repository integration tests.
-- [x] WP3.2 Establish the private deck-asset upload and extraction lifecycle, storage boundary, metadata/checksum validation, and failure states.
-- [ ] WP3.3 Build the authenticated pitch intake and review API for short-pitch or deck input, required fundraising amount/use, optional terms, extraction corrections, and founder verification of draft pitches.
-- [ ] WP3.4 Build the claims API for capturing and reviewing meaningful pitch assertions, keeping claims separate from evidence and leaving new claims unverified until WP4 research.
-- [ ] WP3.5 Build the pitch intake, deck review, extraction correction, and founder-confirmation frontend against the completed backend contracts.
-- [ ] WP3.6 Build the claims capture and review frontend against the completed claims API.
+- [ ] WP3.2 Establish the private deck-asset boundary and transient extraction operation, including storage metadata/checksum validation and failure states without persisting the extracted deck body.
+- [ ] WP3.3 Build the session-led intake backend for short-pitch or deck input, required fundraising amount/use, optional terms, transient source text, and the handoff from founder-confirmed intake to questioning.
+- [ ] WP3.4 Build the LLM-backed claims proposal and founder-review API, persisting meaningful claims rather than extracted deck text, keeping claims separate from evidence, and leaving research verification to WP4.
+- [ ] WP3.5 Build the session-led pitch intake, deck review, extraction correction, and founder-confirmation frontend against the completed backend contracts.
+- [ ] WP3.6 Build the in-session claim proposal review and founder-approval frontend against the completed claims and session contracts.
 
 ## Later Work Packages
 
-The following work packages define the implementation scope. Their slices will be added when each package is prepared for execution.
+The following work packages define the implementation scope. Their slices will be added when each package is prepared for execution. WP3 establishes only the session bootstrap and intake handoff needed for pitch preparation; full live session orchestration remains in WP6.
 
 - WP4: Research and evidence.
 - WP5: Investor definitions and agent capabilities.

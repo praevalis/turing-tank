@@ -259,17 +259,17 @@ The credential type determines which authentication fields are valid. A password
 
 ## Pitches, Assets, and Claims
 
-`Pitch` is a reusable input package for one idea. It contains the required fundraising amount and intended use, plus at least one of `text_input` or `deck_asset_id`. Founder-provided equity and valuation expectations are optional pitch terms and remain nullable when the founder does not provide them. A session selects one pitch, and the same pitch can be selected by independent sessions.
+`Pitch` is a reusable input package for one idea. It contains the required fundraising amount and intended use, plus at least one of `text_input` or `deck_asset_id`. `text_input` is founder-provided short-pitch content; it does not hold a copy of extracted deck text. Founder-provided equity and valuation expectations are optional pitch terms and remain nullable when the founder does not provide them. A session can begin its intake without a pitch, then selects the confirmed pitch before questioning; the same pitch can be selected by independent sessions.
 
-A pitch starts as a `draft` while the founder reviews and corrects the intake. Founder confirmation moves it to `verified`; verified pitch content cannot be changed. A revised pitch is represented by another pitch record without a predecessor link. This keeps each session tied to the exact confirmed input without creating a pitch revision model.
+A pitch starts as a `draft` while the system proposes claims from transient source text and the founder reviews the intake. Founder confirmation moves it to `verified`; verified pitch content cannot be changed. A revised pitch is represented by another pitch record without a predecessor link. This keeps each session tied to the exact confirmed input without creating a pitch revision model.
 
 `Asset` represents a file stored outside the database. It keeps the object-storage location and file metadata needed to retrieve and validate the file. It does not store the file contents or a permanent access URL. The pitch owns the asset relationship, so the asset does not repeat `user_id`.
 
-`Claim` represents a meaningful assertion made in a pitch. Claims belong to the pitch and give research a focused subject. A claim can remain unverified when research does not produce a reliable source.
+`Claim` represents a meaningful assertion proposed from the pitch's transient source text and confirmed as part of founder review. Claims belong to the pitch and give research a focused subject. Founder confirmation and research verification are separate concerns: a claim can be accepted by the founder while remaining unverified when research does not produce a reliable source. The extracted source body is not stored as a second durable record.
 
 ## Sessions and Investors
 
-`Session` is the durable record of one rehearsal. It belongs to one user, selects one pitch, and stores lifecycle and active-time information for the rehearsal.
+`Session` is the durable record of one rehearsal. It belongs to one user and stores lifecycle and active-time information for the rehearsal. A session may begin in intake with a null `pitch_id`; the confirmed pitch is attached before live questioning begins.
 
 The session panel is represented by `session_investor_definitions`. This is a physical join table rather than a separate domain entity. It contains three distinct UUID references to `InvestorDefinition`. It stores membership only. Runtime questioning and negotiation order are not persisted in the panel membership record.
 
