@@ -77,6 +77,7 @@ function createPitch(): Pitch {
     return {
         createdAt: now,
         deckAssetId: 'asset-id',
+        equityPercentage: null,
         fundraisingAmount: '250000',
         fundraisingCurrency: 'USD',
         fundraisingUse: 'Launch in three cities',
@@ -85,6 +86,7 @@ function createPitch(): Pitch {
         textInput: 'Extracted candidate pitch text.',
         updatedAt: now,
         userId: 'user-id',
+        valuationTerms: null,
     };
 }
 

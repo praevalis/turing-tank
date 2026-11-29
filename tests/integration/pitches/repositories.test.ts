@@ -51,6 +51,9 @@ describe('pitch repositories integration', () => {
                     '100000.50',
                     'USD',
                     'Hire two engineers',
+                    undefined,
+                    '12.5',
+                    'Pre-money valuation',
                 );
                 const claim = await claims.create(
                     pitch.id,
@@ -69,10 +72,12 @@ describe('pitch repositories integration', () => {
 
         expect(result.pitch).toMatchObject({
             deckAssetId: null,
+            equityPercentage: '12.5',
             fundraisingAmount: '100000.50',
             fundraisingCurrency: 'USD',
             textInput: 'We help independent clinics reduce missed appointments.',
             userId: owner.id,
+            valuationTerms: 'Pre-money valuation',
         });
         expect(result.listedPitches).toHaveLength(1);
         expect(result.claim).toMatchObject({
@@ -115,6 +120,8 @@ describe('pitch repositories integration', () => {
                     '275000',
                     'USD',
                     'Launch in three cities',
+                    '10',
+                    'Post-money valuation',
                 );
                 const verified = await pitches.verify(pitch.id);
 
@@ -141,13 +148,17 @@ describe('pitch repositories integration', () => {
         });
         expect(ownerView.updatedDraft).toMatchObject({
             fundraisingAmount: '275000',
+            equityPercentage: '10',
             status: 'draft',
             textInput: 'Customer and market text from the deck.',
+            valuationTerms: 'Post-money valuation',
         });
         expect(ownerView.verified).toMatchObject({
             fundraisingAmount: '275000',
+            equityPercentage: '10',
             status: 'verified',
             textInput: 'Customer and market text from the deck.',
+            valuationTerms: 'Post-money valuation',
         });
         expect(otherUserView).toEqual({
             asset: undefined,

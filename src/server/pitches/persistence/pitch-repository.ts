@@ -42,6 +42,8 @@ export class KyselyPitchRepository implements PitchRepository {
         fundraisingCurrency: string,
         fundraisingUse: string,
         deckAsset?: Omit<Asset, 'createdAt' | 'id' | 'updatedAt'>,
+        equityPercentage: string | null = null,
+        valuationTerms: string | null = null,
     ): Promise<Pitch> {
         const deckAssetId = deckAsset === undefined ? null : randomUUID();
         const pitchRow = await this.database
@@ -49,6 +51,7 @@ export class KyselyPitchRepository implements PitchRepository {
             .insertInto('pitches')
             .values({
                 deck_asset_id: deckAssetId,
+                equity_percentage: equityPercentage,
                 fundraising_amount: fundraisingAmount,
                 fundraising_currency: fundraisingCurrency,
                 fundraising_use: fundraisingUse,
@@ -56,6 +59,7 @@ export class KyselyPitchRepository implements PitchRepository {
                 status: 'draft',
                 text_input: textInput,
                 user_id: userId,
+                valuation_terms: valuationTerms,
             })
             .returningAll()
             .executeTakeFirstOrThrow();
@@ -103,6 +107,8 @@ export class KyselyPitchRepository implements PitchRepository {
         fundraisingAmount: string,
         fundraisingCurrency: string,
         fundraisingUse: string,
+        equityPercentage: string | null = null,
+        valuationTerms: string | null = null,
     ): Promise<Pitch | undefined> {
         const current = await this.findById(pitchId);
         if (current === undefined) {
@@ -117,7 +123,9 @@ export class KyselyPitchRepository implements PitchRepository {
                 fundraising_amount: fundraisingAmount,
                 fundraising_currency: fundraisingCurrency,
                 fundraising_use: fundraisingUse,
+                equity_percentage: equityPercentage,
                 text_input: textInput,
+                valuation_terms: valuationTerms,
                 updated_at: new Date(),
             })
             .where('id', '=', pitchId)
@@ -228,6 +236,7 @@ function mapPitch(row: PitchRow): Pitch {
     return {
         createdAt: row.created_at,
         deckAssetId: row.deck_asset_id,
+        equityPercentage: row.equity_percentage,
         fundraisingAmount: row.fundraising_amount,
         fundraisingCurrency: row.fundraising_currency,
         fundraisingUse: row.fundraising_use,
@@ -236,5 +245,6 @@ function mapPitch(row: PitchRow): Pitch {
         textInput: row.text_input,
         updatedAt: row.updated_at,
         userId: row.user_id,
+        valuationTerms: row.valuation_terms,
     };
 }

@@ -43,6 +43,8 @@ erDiagram
         numeric fundraising_amount
         text fundraising_currency
         text fundraising_use
+        numeric equity_percentage
+        text valuation_terms
         text status
         timestamptz created_at
         timestamptz updated_at
@@ -257,7 +259,7 @@ The credential type determines which authentication fields are valid. A password
 
 ## Pitches, Assets, and Claims
 
-`Pitch` is a reusable input package for one idea. It contains the required fundraising amount and intended use, plus at least one of `text_input` or `deck_asset_id`. A session selects one pitch, and the same pitch can be selected by independent sessions.
+`Pitch` is a reusable input package for one idea. It contains the required fundraising amount and intended use, plus at least one of `text_input` or `deck_asset_id`. Founder-provided equity and valuation expectations are optional pitch terms and remain nullable when the founder does not provide them. A session selects one pitch, and the same pitch can be selected by independent sessions.
 
 A pitch starts as a `draft` while the founder reviews and corrects the intake. Founder confirmation moves it to `verified`; verified pitch content cannot be changed. A revised pitch is represented by another pitch record without a predecessor link. This keeps each session tied to the exact confirmed input without creating a pitch revision model.
 

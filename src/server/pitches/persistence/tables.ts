@@ -28,9 +28,11 @@ export interface PitchesTable {
     fundraising_amount: string;
     fundraising_currency: string;
     fundraising_use: string;
+    equity_percentage: string | null;
     status: PitchStatus;
     created_at: Generated<Date>;
     updated_at: Generated<Date>;
+    valuation_terms: string | null;
 }
 
 export interface ClaimsTable {

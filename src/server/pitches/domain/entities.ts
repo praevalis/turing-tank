@@ -8,7 +8,9 @@ export interface Pitch {
     fundraisingAmount: string;
     fundraisingCurrency: string;
     fundraisingUse: string;
+    equityPercentage: string | null;
     status: PitchStatus;
+    valuationTerms: string | null;
     createdAt: Date;
     updatedAt: Date;
 }

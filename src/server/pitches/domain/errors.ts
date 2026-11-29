@@ -49,3 +49,11 @@ export class PitchStateConflictError extends TuringError {
         });
     }
 }
+
+export class PitchNotFoundError extends TuringError {
+    public constructor() {
+        super('pitch_not_found', 'The pitch could not be found.', {
+            kind: 'missing_resource',
+        });
+    }
+}

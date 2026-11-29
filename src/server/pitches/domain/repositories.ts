@@ -20,6 +20,8 @@ export interface PitchRepository {
         fundraisingCurrency: string,
         fundraisingUse: string,
         deckAsset?: Omit<Asset, 'createdAt' | 'id' | 'updatedAt'>,
+        equityPercentage?: string | null,
+        valuationTerms?: string | null,
     ): Promise<Pitch>;
 
     /**
@@ -38,6 +40,8 @@ export interface PitchRepository {
         fundraisingAmount: string,
         fundraisingCurrency: string,
         fundraisingUse: string,
+        equityPercentage?: string | null,
+        valuationTerms?: string | null,
     ): Promise<Pitch | undefined>;
 
     /**
