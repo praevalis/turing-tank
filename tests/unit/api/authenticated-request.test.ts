@@ -11,6 +11,11 @@ import { Argon2PasswordHasher } from '@/server/identity/security/argon2-password
 import { CryptographicSessionTokenGenerator } from '@/server/identity/security/session-token';
 
 vi.mock('@/server/identity/composition', () => ({ createIdentityApplication: vi.fn() }));
+vi.mock('@/server/platform/logging', () => ({
+    logger: {
+        error: vi.fn(),
+    },
+}));
 
 const user: User = {
     createdAt: new Date('2026-11-27T10:00:00.000Z'),

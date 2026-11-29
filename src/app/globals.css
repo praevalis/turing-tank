@@ -2,15 +2,28 @@
 
 @theme {
     --color-canvas: #10141b;
+    --color-canvas-subtle: #171a23;
     --color-surface: #1b1e28;
     --color-surface-raised: #24232f;
-    --color-surface-border: #504757;
     --color-accent: #785a72;
+    --color-accent-dark: #624760;
+    --color-accent-deep: #3e3041;
+    --color-accent-night: #29232f;
     --color-accent-light: #b59ab4;
+    --color-ink-plum-light: #d5c0d0;
+    --color-ink-plum: #c5a7bf;
+    --color-ink-soft: #e4dce2;
+    --color-paper-raised: #ddd4db;
+    --color-error-surface: #382a34;
+    --color-error-ink: #e2b6c4;
     --color-ink: #f3eee9;
     --color-ink-muted: #bdb7bd;
     --color-paper: #e9e3e5;
     --color-paper-ink: #211e25;
+    --color-paper-ink-muted: #5b535d;
+    --color-accent-muted: #9b7991;
+    --color-accent-light-muted: #bfa6b9;
+    --color-paper-bright: #f6f1f2;
     --container-page: 86rem;
 }
 
@@ -26,6 +39,97 @@
     @apply px-5 md:px-8 lg:px-14;
 }
 
+@layer components {
+    .surface-action {
+        background:
+            radial-gradient(
+                ellipse 92% 145% at 50% 85%,
+                var(--color-accent) 0%,
+                var(--color-accent-dark) 44%,
+                transparent 84%
+            ),
+            linear-gradient(180deg, var(--color-accent-deep) 0%, var(--color-accent-night) 100%);
+        box-shadow:
+            0 12px 28px #6247604d,
+            inset 0 1px #b59ab455;
+    }
+
+    .surface-section-fade {
+        background: linear-gradient(
+            180deg,
+            var(--color-canvas) 0%,
+            var(--color-canvas-subtle) 18%,
+            var(--color-canvas-subtle) 82%,
+            var(--color-canvas) 100%
+        );
+    }
+
+    .surface-stage {
+        background:
+            radial-gradient(
+                ellipse 72% 62% at 50% 67%,
+                var(--color-accent-dark) 0%,
+                var(--color-accent-deep) 47%,
+                transparent 86%
+            ),
+            linear-gradient(
+                180deg,
+                var(--color-surface) 0%,
+                var(--color-accent-night) 64%,
+                var(--color-canvas) 100%
+            );
+    }
+
+    .surface-stage::after {
+        background: linear-gradient(0deg, var(--color-canvas) 4%, transparent);
+    }
+
+    .surface-stage-overlay {
+        background: linear-gradient(135deg, #3b2d3bdc, #211f2bec);
+        box-shadow:
+            0 22px 44px #07080c80,
+            0 0 32px #785a7226,
+            inset 0 1px #d9bed133;
+    }
+
+    .surface-plum-glow {
+        background: radial-gradient(ellipse at 84% 12%, #46344466, transparent 58%);
+    }
+
+    .surface-plum-gradient {
+        background: linear-gradient(
+            155deg,
+            var(--color-accent-deep) 0%,
+            var(--color-accent-night) 53%,
+            var(--color-surface) 100%
+        );
+    }
+
+    .shadow-surface {
+        box-shadow: 0 26px 65px #080a1199;
+    }
+
+    .shadow-plum {
+        box-shadow: 0 25px 60px #07080e8c;
+    }
+
+    .shadow-paper {
+        box-shadow: 0 12px 25px #100c17a3;
+    }
+
+    .shadow-document {
+        box-shadow: 0 32px 75px #05070ca8;
+    }
+
+    .ring-accent::before {
+        box-shadow: 0 0 0 4px #b59ab423;
+    }
+
+    .ring-accent-strong::before {
+        box-shadow: 0 0 0 5px #b59ab421;
+    }
+}
+
 @layer base {
     body {
         min-height: 100vh;
@@ -37,5 +141,23 @@
     :focus-visible {
         outline: 3px solid var(--color-accent-light);
         outline-offset: 4px;
+    }
+
+    input:-webkit-autofill,
+    input:-webkit-autofill:hover,
+    input:-webkit-autofill:focus,
+    input:-webkit-autofill:active {
+        -webkit-text-fill-color: var(--color-ink) !important;
+        -webkit-box-shadow: 0 0 0 1000px var(--color-canvas) inset !important;
+        background-clip: padding-box;
+        border-radius: inherit;
+        caret-color: var(--color-ink);
+    }
+
+    input[aria-invalid='true']:-webkit-autofill,
+    input[aria-invalid='true']:-webkit-autofill:hover,
+    input[aria-invalid='true']:-webkit-autofill:focus,
+    input[aria-invalid='true']:-webkit-autofill:active {
+        -webkit-box-shadow: 0 0 0 1000px var(--color-error-surface) inset !important;
     }
 }

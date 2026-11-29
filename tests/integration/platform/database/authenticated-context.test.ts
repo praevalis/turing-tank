@@ -74,16 +74,12 @@ describe('authenticated database context integration', () => {
             'a sufficiently long password',
             'Context User',
         );
-        const session = await identity.signIn(
-            'context@example.com',
-            'a sufficiently long password',
-        );
-        const authenticated = await identity.getCurrentUser(session.token);
+        const authenticated = await identity.getCurrentUser(registered.token);
 
-        expect(authenticated.id).toBe(registered.id);
+        expect(authenticated.id).toBe(registered.user.id);
         await expect(
             runInAuthenticatedTransaction(connection, authenticated.id, readUserContext),
-        ).resolves.toBe(registered.id);
+        ).resolves.toBe(registered.user.id);
         expect(await readUserContext(connection)).toBeNull();
     });
 

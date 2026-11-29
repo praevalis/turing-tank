@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import { InvalidRequestError } from '@/server/platform/errors';
+import {
+    InvalidInputError,
+    MalformedRequestError,
+    type FieldErrors,
+} from '@/server/platform/errors';
 
 /**
  * Parses a JSON request body against a transport schema.
@@ -9,7 +13,8 @@ import { InvalidRequestError } from '@/server/platform/errors';
  * @param request Incoming request.
  * @param schema Zod schema for the endpoint body.
  * @returns The validated request body.
- * @throws {InvalidRequestError} When the body is not valid JSON or fails the schema.
+ * @throws {MalformedRequestError} When the body is not valid JSON.
+ * @throws {InvalidInputError} When the body fails the schema.
  */
 export async function parseRequestBody<Schema extends z.ZodType>(
     request: Request,
@@ -19,13 +24,28 @@ export async function parseRequestBody<Schema extends z.ZodType>(
     try {
         body = await request.json();
     } catch {
-        throw new InvalidRequestError();
+        throw new MalformedRequestError();
     }
 
     const result = schema.safeParse(body);
     if (!result.success) {
-        throw new InvalidRequestError();
+        throw new InvalidInputError(getFieldErrors(result.error));
     }
 
     return result.data;
+}
+
+function getFieldErrors(error: z.ZodError): FieldErrors {
+    const fieldErrors: Record<string, string> = {};
+
+    for (const issue of error.issues) {
+        const field = issue.path[0];
+        if (typeof field !== 'string' || fieldErrors[field] !== undefined) {
+            continue;
+        }
+
+        fieldErrors[field] = issue.message;
+    }
+
+    return fieldErrors;
 }

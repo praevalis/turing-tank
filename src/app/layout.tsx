@@ -3,6 +3,8 @@ import { Bricolage_Grotesque, Newsreader } from 'next/font/google';
 
 import './globals.css';
 
+import { AuthProvider } from '@/stores/auth-store';
+
 const bricolage = Bricolage_Grotesque({
     display: 'swap',
     subsets: ['latin'],
@@ -23,7 +25,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
     return (
         <html className={`${bricolage.variable} ${newsreader.variable}`} lang="en">
-            <body>{children}</body>
+            <body>
+                <AuthProvider>{children}</AuthProvider>
+            </body>
         </html>
     );
 }

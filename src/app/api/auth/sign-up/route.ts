@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { getSessionCookieOptions, sessionCookieName } from '@/app/api/auth/cookies';
 import { createErrorResponse } from '@/app/api/error-response';
 import { parseRequestBody } from '@/app/api/parse-request-body';
 import { runApiRequest } from '@/app/api/request-context';
@@ -15,13 +16,21 @@ export async function POST(request: Request): Promise<Response> {
         try {
             const input = await parseRequestBody(request, signUpRequestSchema);
             application = createIdentityApplication();
-            const user = await application.service.signUp(
+            const session = await application.service.signUp(
                 input.email,
                 input.password,
                 input.displayName,
             );
 
-            return NextResponse.json({ data: { user } }, { status: 201 });
+            const response = NextResponse.json({ data: { user: session.user } }, { status: 201 });
+
+            response.cookies.set(
+                sessionCookieName,
+                session.token,
+                getSessionCookieOptions(session.expiresAt),
+            );
+
+            return response;
         } catch (error: unknown) {
             return createErrorResponse(error);
         } finally {

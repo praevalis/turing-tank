@@ -33,26 +33,38 @@ export class IdentityService {
     }
 
     /**
-     * Registers a user with one password credential.
+     * Registers a user, creates its password credential, and starts a session.
      *
      * @param email Email address supplied by the request boundary.
      * @param password Plaintext password supplied by the request boundary.
      * @param displayName Display name supplied by the request boundary.
-     * @returns The newly created user.
+     * @returns The new user and opaque token that must be set only in an HTTP-only cookie.
      */
-    public async signUp(email: string, password: string, displayName: string): Promise<User> {
+    public async signUp(
+        email: string,
+        password: string,
+        displayName: string,
+    ): Promise<AuthenticatedSession> {
         const passwordHash = await this.passwordHasher.hash(password);
         const normalizedEmail = this.normalizeEmail(email);
         const normalizedDisplayName = displayName.trim();
+        const now = this.clock();
+        const token = this.tokenGenerator.create();
+        const expiresAt = new Date(now.getTime() + this.sessionDurationSeconds * 1_000);
 
-        const identity = await this.unitOfWork.run(async ({ credentials, users }) => {
+        const identity = await this.unitOfWork.run(async ({ credentials, sessions, users }) => {
             const user = await users.create(normalizedEmail, normalizedDisplayName);
-            const credential = await credentials.createPassword(user.id, passwordHash);
+            await credentials.createPassword(user.id, passwordHash);
+            await sessions.create(user.id, token.digest, expiresAt);
 
-            return { credential, user };
+            return { user };
         });
 
-        return identity.user;
+        return {
+            expiresAt,
+            token: token.token,
+            user: identity.user,
+        };
     }
 
     /**

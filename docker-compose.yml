@@ -12,7 +12,7 @@ services:
             timeout: 5s
             retries: 10
         ports:
-            - '${DATABASE_PORT:-5432}:5432'
+            - '${DATABASE_HOST_PORT:-5433}:5432'
         volumes:
             # PostgreSQL 18+ keeps data in a versioned directory below this mount.
             - turing_tank_postgres_data:/var/lib/postgresql

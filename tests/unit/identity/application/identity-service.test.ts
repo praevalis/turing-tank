@@ -30,14 +30,16 @@ describe('IdentityService', () => {
         const passwordHasher = new FakePasswordHasher();
         const service = createService({ passwordHasher, unitOfWork });
 
-        const user = await service.signUp(
+        const session = await service.signUp(
             '  Ada@Example.com ',
             'a sufficiently long password',
             '  Ada Lovelace  ',
         );
 
-        expect(user.email).toBe('ada@example.com');
-        expect(user.displayName).toBe('Ada Lovelace');
+        expect(session.user.email).toBe('ada@example.com');
+        expect(session.user.displayName).toBe('Ada Lovelace');
+        expect(session.token).toBe('raw-session-token');
+        expect(unitOfWork.sessions.created?.userId).toBe(session.user.id);
         expect(unitOfWork.credentials.createdPasswordHash).toBe(
             'hashed:a sufficiently long password',
         );

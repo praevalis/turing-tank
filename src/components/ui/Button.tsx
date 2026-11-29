@@ -8,8 +8,7 @@ const buttonStyles = cva(
     {
         variants: {
             variant: {
-                primary:
-                    'bg-[radial-gradient(ellipse_92%_145%_at_50%_85%,#785a72_0%,#624760_44%,transparent_84%),linear-gradient(180deg,#3e3041_0%,#29232f_100%)] text-ink shadow-[0_12px_28px_#6247604d,inset_0_1px_#b59ab455] hover:brightness-110',
+                primary: 'surface-action text-ink hover:brightness-110',
             },
         },
         defaultVariants: {

@@ -5,7 +5,7 @@ export function DebriefSection() {
     return (
         <section
             aria-labelledby="debrief-title"
-            className="bg-[linear-gradient(180deg,#10141b_0%,#171a23_18%,#171a23_82%,#10141b_100%)] pt-12 pb-20 md:pt-16 md:pb-20 lg:pt-28 lg:pb-32"
+            className="surface-section-fade pt-12 pb-20 md:pt-16 md:pb-20 lg:pt-28 lg:pb-32"
             id="debrief-section"
         >
             <div className="public-page-container">

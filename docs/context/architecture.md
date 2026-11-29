@@ -52,6 +52,8 @@ An evidence service decides which results become shared session evidence and rec
 
 PostgreSQL stores application data, session history, evidence, reports, and the records required by the domain model. The `pgvector` extension can support semantic evidence retrieval when that search improves the experience. An embedding remains linked to its source record and does not replace the fact or the relational rule it represents. LangGraph uses the official PostgreSQL checkpointer for execution state. Checkpoint data stays separate from the application domain model. A custom checkpointer would need to solve a concrete gap before replacing the official one.
 
+The local Compose database listens on PostgreSQL's internal port `5432` and is exposed to host processes on `DATABASE_HOST_PORT` (default `5433`) to avoid colliding with a host PostgreSQL installation. Compose services connect to `postgres:5432` over the internal network; a host-run Next.js process connects to `localhost:DATABASE_PORT`.
+
 The application persists accepted evidence and domain changes at meaningful boundaries. It does not wait for an entire graph invocation to finish before saving everything. A recovered workflow can therefore refer back to durable application records without treating partial graph work as accepted business truth.
 
 ## Recovery and Concurrent Work

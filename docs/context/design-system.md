@@ -20,20 +20,37 @@ Use a dark setting and restrained smoked-plum light for the live panel. Give the
 
 The palette starts with near-black blue rather than pure black. Smoked plum is the main accent and the color of the panel light. Light paper separates review work from the live setting. Use the accent to mark focus, active status, an important term, or a primary action. Keep large dark areas quiet so the content remains legible.
 
-| Role | Color | Use |
-| --- | --- | --- |
-| Dark canvas | `#10141b` | Application background and the edges of the panel scene. |
-| Dark surface | `#1b1e28` | Live interaction surfaces. |
-| Raised surface | `#24232f` | Headers and controls inside dark panels. |
-| Dark border | `#504757` | Explicit secondary control boundaries only; not a default surface treatment. |
-| Smoked plum | `#785a72` | Panel light and primary accent. |
-| Light plum | `#b59ab4` | Focus, active status, and highlights on dark surfaces. |
-| Light text | `#f3eee9` | Main text on dark surfaces. |
-| Muted text | `#bdb7bd` | Supporting text on dark surfaces. |
-| Report paper | `#e9e3e5` | Reports and other document-like surfaces. |
-| Report ink | `#211e25` | Main text on light surfaces. |
+| Role | Token | Color | Use |
+| --- | --- | --- | --- |
+| Dark canvas | `--color-canvas` | `#10141b` | Application background and the edges of the panel scene. |
+| Subtle canvas | `--color-canvas-subtle` | `#171a23` | Subtle page transitions and background gradients. |
+| Dark surface | `--color-surface` | `#1b1e28` | Live interaction surfaces. |
+| Raised surface | `--color-surface-raised` | `#24232f` | Headers and controls inside dark panels. |
+| Smoked plum | `--color-accent` | `#785a72` | Panel light and primary accent. |
+| Dark plum | `--color-accent-dark` | `#624760` | Dark plum headings and report accents. |
+| Deep plum | `--color-accent-deep` | `#3e3041` | Primary-action and panel gradient base. |
+| Night plum | `--color-accent-night` | `#29232f` | Primary-action and panel gradient depth. |
+| Light plum | `--color-accent-light` | `#b59ab4` | Focus, active status, and highlights on dark surfaces. |
+| Muted accent | `--color-accent-muted` | `#9b7991` | Secondary plum emphasis. |
+| Light text | `--color-ink` | `#f3eee9` | Main text on dark surfaces. |
+| Soft light text | `--color-ink-soft` | `#e4dce2` | Secondary text on dark surfaces. |
+| Muted text | `--color-ink-muted` | `#bdb7bd` | Supporting text on dark surfaces. |
+| Light plum text | `--color-ink-plum-light` | `#d5c0d0` | Supporting text over staged dark surfaces. |
+| Plum text | `--color-ink-plum` | `#c5a7bf` | Emphasized supporting text over dark surfaces. |
+| Report paper | `--color-paper` | `#e9e3e5` | Reports and other document-like surfaces. |
+| Raised paper | `--color-paper-raised` | `#ddd4db` | Small raised notes on paper or dark surfaces. |
+| Bright paper | `--color-paper-bright` | `#f6f1f2` | Secondary report reading surface. |
+| Report ink | `--color-paper-ink` | `#211e25` | Main text on light surfaces. |
+| Muted paper ink | `--color-paper-ink-muted` | `#5b535d` | Report metadata. |
+| Mark accent | `--color-accent-light-muted` | `#bfa6b9` | Highlighted report text background. |
+| Error surface | `--color-error-surface` | `#382a34` | Invalid fields and form-level error messages. |
+| Error ink | `--color-error-ink` | `#e2b6c4` | Error text and symbols. |
 
-The primary action draws from the panel lighting. Its gradient combines a dark plum base around `#3e3041` and `#29232f` with a focused `#785a72` to `#624760` glow. Keep its text light and its edge visible. Use the glow sparingly so primary actions remain easy to locate.
+The primary action draws from the panel lighting. Its gradient combines `--color-accent-deep` and `--color-accent-night` with a focused `--color-accent` to `--color-accent-dark` glow. Keep its text light and its edge visible. Use the glow sparingly so primary actions remain easy to locate.
+
+Established gradients, rings, highlights, and shadows are encapsulated by reusable composition utilities rather than exposed as palette colors: `surface-action`, `surface-section-fade`, `surface-stage`, `surface-stage-overlay`, `surface-plum-glow`, `surface-plum-gradient`, `shadow-surface`, `shadow-plum`, `shadow-paper`, `shadow-document`, `ring-accent`, and `ring-accent-strong`.
+
+These recipes intentionally preserve the landing page's successful combinations so they can be reused in future application flows without copying one-off gradient and shadow declarations.
 
 ## Typography
 
@@ -142,7 +159,7 @@ When a response is pending, an action fails, or information is unavailable, keep
 
 Use [`public/brand/logo.svg`](../../public/brand/logo.svg) for the extended logo on dark surfaces and [`public/brand/mark.svg`](../../public/brand/mark.svg) where the mark is enough. [`src/app/icon.svg`](../../src/app/icon.svg) is the transparent browser icon. The assets define the mark's shape, proportions, and colors. Do not redraw the mark in page CSS or add words or financial symbols to it.
 
-On a light document surface, pair the mark with a compact Bricolage Grotesque wordmark in dark plum `#624760`. The extended SVG is colored for dark surfaces and should stay on those surfaces.
+On a light document surface, pair the mark with a compact Bricolage Grotesque wordmark in `--color-accent-dark`. The extended SVG is colored for dark surfaces and should stay on those surfaces.
 
 ## Accessibility
 
