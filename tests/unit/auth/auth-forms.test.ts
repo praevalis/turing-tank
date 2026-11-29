@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getCurrentUser } from '@/features/auth/auth-api';
+import { getCurrentUser, signOut } from '@/features/auth/auth-api';
 import { getSignInBlockError, getSignInServerErrors } from '@/features/auth/components/SignInForm';
 import { getSignUpServerErrors } from '@/features/auth/components/SignUpForm';
 import { hasFieldErrors, validateSignIn, validateSignUp } from '@/features/auth/validation';
@@ -133,5 +133,20 @@ describe('authentication session API', () => {
         );
 
         await expect(getCurrentUser()).resolves.toBeNull();
+    });
+
+    it('revokes the current browser session', async () => {
+        const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(signOut()).resolves.toBeUndefined();
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/api/auth/sign-out',
+            expect.objectContaining({
+                credentials: 'same-origin',
+                method: 'POST',
+            }),
+        );
     });
 });

@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
-import { getCurrentUser } from '@/features/auth/auth-api';
+import { getCurrentUser, signOut as signOutSession } from '@/features/auth/auth-api';
 import type { AuthenticatedUser } from '@/features/auth/types';
 
 type AuthState =
@@ -13,6 +13,7 @@ type AuthState =
 
 interface AuthContextValue {
     refresh: () => Promise<void>;
+    signOut: () => Promise<void>;
     state: AuthState;
 }
 
@@ -37,6 +38,11 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         setState(await resolveAuthState());
     }, []);
 
+    const signOut = useCallback(async () => {
+        await signOutSession();
+        setState({ status: 'unauthenticated', user: null });
+    }, []);
+
     useEffect(() => {
         let cancelled = false;
 
@@ -51,7 +57,9 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         };
     }, []);
 
-    return <AuthContext.Provider value={{ refresh, state }}>{children}</AuthContext.Provider>;
+    return (
+        <AuthContext.Provider value={{ refresh, signOut, state }}>{children}</AuthContext.Provider>
+    );
 }
 
 /**

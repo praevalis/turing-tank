@@ -41,6 +41,16 @@ export async function signUp(values: SignUpFormValues): Promise<AuthenticatedUse
 }
 
 /**
+ * Revokes the browser's current session through the sign-out endpoint.
+ *
+ * @returns Nothing when the session has been revoked and its cookie cleared.
+ * @throws {ApiClientError} When the sign-out request cannot be completed.
+ */
+export async function signOut(): Promise<void> {
+    await requestJson('/api/auth/sign-out', { method: 'POST' }, () => undefined);
+}
+
+/**
  * Resolves the browser's current authenticated user from the session endpoint.
  *
  * @returns The authenticated user or null when no valid session exists.
