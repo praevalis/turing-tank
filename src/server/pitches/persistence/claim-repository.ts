@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 
 import type { Selectable } from 'kysely';
 
-import type { Claim, NewClaim } from '../domain/entities';
-import type { ClaimRepository } from '../domain/repositories';
+import type { Claim } from '@/server/pitches/domain/entities';
+import type { ClaimRepository } from '@/server/pitches/domain/repositories';
 
 import type { PitchesDatabaseExecutor } from './database';
 import type { ClaimsTable } from './tables';
@@ -21,20 +21,26 @@ export class KyselyClaimRepository implements ClaimRepository {
     /**
      * Creates an initially unverified claim for a visible pitch.
      *
-     * @param input Validated claim values.
+     * @param pitchId Pitch identifier.
+     * @param claimText Claim text.
+     * @param claimKind Claim classification.
      * @returns The persisted claim.
      */
-    public async create(input: NewClaim): Promise<Claim> {
+    public async create(
+        pitchId: string,
+        claimText: string,
+        claimKind: Claim['claimKind'],
+    ): Promise<Claim> {
         const now = new Date();
         const row = await this.database
             .withSchema('turing_app')
             .insertInto('claims')
             .values({
-                claim_kind: input.claimKind,
-                claim_text: input.claimText,
+                claim_kind: claimKind,
+                claim_text: claimText,
                 created_at: now,
                 id: randomUUID(),
-                pitch_id: input.pitchId,
+                pitch_id: pitchId,
                 updated_at: now,
                 verification_status: 'unverified',
             })

@@ -30,8 +30,8 @@ A work package is a major chunk of effort. A slice is a small, independently rev
 ## WP3: Pitch Intake, Assets, and Claims
 
 - [x] WP3.1 Establish pitch, asset, and claim domain records, PostgreSQL persistence, ownership enforcement, and repository integration tests.
-- [ ] WP3.2 Establish the private deck-asset upload and extraction lifecycle, storage boundary, metadata/checksum validation, and failure states.
-- [ ] WP3.3 Build the authenticated pitch intake and review API for short-pitch or deck input, required fundraising amount/use, optional terms, extraction corrections, and immutable pitch creation after confirmation.
+- [x] WP3.2 Establish the private deck-asset upload and extraction lifecycle, storage boundary, metadata/checksum validation, and failure states.
+- [ ] WP3.3 Build the authenticated pitch intake and review API for short-pitch or deck input, required fundraising amount/use, optional terms, extraction corrections, and founder verification of draft pitches.
 - [ ] WP3.4 Build the claims API for capturing and reviewing meaningful pitch assertions, keeping claims separate from evidence and leaving new claims unverified until WP4 research.
 - [ ] WP3.5 Build the pitch intake, deck review, extraction correction, and founder-confirmation frontend against the completed backend contracts.
 - [ ] WP3.6 Build the claims capture and review frontend against the completed claims API.

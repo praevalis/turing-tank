@@ -43,7 +43,9 @@ erDiagram
         numeric fundraising_amount
         text fundraising_currency
         text fundraising_use
+        text status
         timestamptz created_at
+        timestamptz updated_at
     }
     ASSET {
         uuid id PK
@@ -257,7 +259,7 @@ The credential type determines which authentication fields are valid. A password
 
 `Pitch` is a reusable input package for one idea. It contains the required fundraising amount and intended use, plus at least one of `text_input` or `deck_asset_id`. A session selects one pitch, and the same pitch can be selected by independent sessions.
 
-A pitch record is immutable. A revised pitch is represented by another pitch record without a predecessor link. This keeps each session tied to the exact input that was used without creating a pitch revision model.
+A pitch starts as a `draft` while the founder reviews and corrects the intake. Founder confirmation moves it to `verified`; verified pitch content cannot be changed. A revised pitch is represented by another pitch record without a predecessor link. This keeps each session tied to the exact confirmed input without creating a pitch revision model.
 
 `Asset` represents a file stored outside the database. It keeps the object-storage location and file metadata needed to retrieve and validate the file. It does not store the file contents or a permanent access URL. The pitch owns the asset relationship, so the asset does not repeat `user_id`.
 

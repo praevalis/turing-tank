@@ -6,6 +6,11 @@ const serverConfigSchema = z.object({
     AUTH_SESSION_DURATION_SECONDS: z.coerce.number().int().positive().default(2_592_000),
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+    OBJECT_STORAGE_ACCESS_KEY: z.string().min(1).default('turing-tank-local'),
+    OBJECT_STORAGE_BUCKET: z.string().min(1).default('turing-tank-assets'),
+    OBJECT_STORAGE_ENDPOINT_URL: z.url().default('http://localhost:9000'),
+    OBJECT_STORAGE_REGION: z.string().min(1).default('us-east-1'),
+    OBJECT_STORAGE_SECRET_KEY: z.string().min(1).default('change-me-object-store'),
 });
 
 export type ServerConfig = z.infer<typeof serverConfigSchema> & DatabaseConfig;
@@ -45,6 +50,11 @@ export function getServerConfig(): ServerConfig {
             DATABASE_USER: process.env.DATABASE_USER,
             LOG_LEVEL: process.env.LOG_LEVEL,
             NODE_ENV: process.env.NODE_ENV,
+            OBJECT_STORAGE_ACCESS_KEY: process.env.OBJECT_STORAGE_ACCESS_KEY,
+            OBJECT_STORAGE_BUCKET: process.env.OBJECT_STORAGE_BUCKET,
+            OBJECT_STORAGE_ENDPOINT_URL: process.env.OBJECT_STORAGE_ENDPOINT_URL,
+            OBJECT_STORAGE_REGION: process.env.OBJECT_STORAGE_REGION,
+            OBJECT_STORAGE_SECRET_KEY: process.env.OBJECT_STORAGE_SECRET_KEY,
         });
     }
 

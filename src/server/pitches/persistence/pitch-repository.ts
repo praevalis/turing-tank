@@ -2,16 +2,17 @@ import { randomUUID } from 'node:crypto';
 
 import type { Selectable } from 'kysely';
 
-import type { NewPitch, Pitch } from '../domain/entities';
-import { AssetAlreadyRegisteredError } from '../domain/errors';
-import type { PitchRepository } from '../domain/repositories';
+import type { Asset, Pitch } from '@/server/pitches/domain/entities';
+import { AssetAlreadyRegisteredError } from '@/server/pitches/domain/errors';
+import { assertPitchTransition } from '@/server/pitches/domain/lifecycle';
+import type { PitchRepository } from '@/server/pitches/domain/repositories';
 
 import type { PitchesDatabaseExecutor } from './database';
 import type { PitchesTable } from './tables';
 
 type PitchRow = Selectable<PitchesTable>;
 
-/** Persists immutable pitches and their optional deck metadata through Kysely. */
+/** Persists pitch lifecycle state and optional deck metadata through Kysely. */
 export class KyselyPitchRepository implements PitchRepository {
     private readonly database: PitchesDatabaseExecutor;
 
@@ -20,49 +21,62 @@ export class KyselyPitchRepository implements PitchRepository {
     }
 
     /**
-     * Creates an immutable pitch and, when supplied, its deck asset in one transaction.
+     * Creates a draft pitch and, when supplied, its deck asset in one transaction.
      *
      * The deferred pitch-to-asset foreign key lets the pitch establish the ownership path
      * before the asset policy evaluates the asset insert. The unit of work supplies the
      * transaction that makes both records one durable operation.
      *
-     * @param input Pitch and optional deck metadata.
+     * @param userId User identifier owning the pitch.
+     * @param textInput Optional founder-provided pitch text.
+     * @param fundraisingAmount Required fundraising amount.
+     * @param fundraisingCurrency Currency for the fundraising amount.
+     * @param fundraisingUse Intended use of the fundraising amount.
+     * @param deckAsset Optional prepared deck metadata.
      * @returns The persisted pitch.
      */
-    public async create(input: NewPitch): Promise<Pitch> {
-        const deckAssetId = input.deckAsset === undefined ? null : randomUUID();
+    public async create(
+        userId: string,
+        textInput: string | null,
+        fundraisingAmount: string,
+        fundraisingCurrency: string,
+        fundraisingUse: string,
+        deckAsset?: Omit<Asset, 'createdAt' | 'id' | 'updatedAt'>,
+    ): Promise<Pitch> {
+        const deckAssetId = deckAsset === undefined ? null : randomUUID();
         const pitchRow = await this.database
             .withSchema('turing_app')
             .insertInto('pitches')
             .values({
                 deck_asset_id: deckAssetId,
-                fundraising_amount: input.fundraisingAmount,
-                fundraising_currency: input.fundraisingCurrency,
-                fundraising_use: input.fundraisingUse,
+                fundraising_amount: fundraisingAmount,
+                fundraising_currency: fundraisingCurrency,
+                fundraising_use: fundraisingUse,
                 id: randomUUID(),
-                text_input: input.textInput,
-                user_id: input.userId,
+                status: 'draft',
+                text_input: textInput,
+                user_id: userId,
             })
             .returningAll()
             .executeTakeFirstOrThrow();
 
-        if (input.deckAsset !== undefined && deckAssetId !== null) {
+        if (deckAsset !== undefined && deckAssetId !== null) {
             const now = new Date();
             try {
                 await this.database
                     .withSchema('turing_app')
                     .insertInto('assets')
                     .values({
-                        byte_size: input.deckAsset.byteSize.toString(),
-                        checksum: input.deckAsset.checksum,
+                        byte_size: deckAsset.byteSize.toString(),
+                        checksum: deckAsset.checksum,
                         created_at: now,
                         id: deckAssetId,
-                        media_type: input.deckAsset.mediaType,
-                        original_filename: input.deckAsset.originalFilename,
-                        storage_key: input.deckAsset.storageKey,
-                        storage_provider: input.deckAsset.storageProvider,
+                        media_type: deckAsset.mediaType,
+                        original_filename: deckAsset.originalFilename,
+                        storage_key: deckAsset.storageKey,
+                        storage_provider: deckAsset.storageProvider,
                         updated_at: now,
-                        upload_status: 'pending',
+                        upload_status: deckAsset.uploadStatus,
                     })
                     .executeTakeFirstOrThrow();
             } catch (error: unknown) {
@@ -71,6 +85,80 @@ export class KyselyPitchRepository implements PitchRepository {
         }
 
         return mapPitch(pitchRow);
+    }
+
+    /**
+     * Updates a draft pitch while preserving its identity.
+     *
+     * @param pitchId Pitch identifier.
+     * @param textInput Optional founder-provided pitch text.
+     * @param fundraisingAmount Required fundraising amount.
+     * @param fundraisingCurrency Currency for the fundraising amount.
+     * @param fundraisingUse Intended use of the fundraising amount.
+     * @returns The updated pitch, or undefined when it is not visible.
+     */
+    public async updateDraft(
+        pitchId: string,
+        textInput: string | null,
+        fundraisingAmount: string,
+        fundraisingCurrency: string,
+        fundraisingUse: string,
+    ): Promise<Pitch | undefined> {
+        const current = await this.findById(pitchId);
+        if (current === undefined) {
+            return undefined;
+        }
+
+        assertPitchTransition(current.status, 'draft');
+        const row = await this.database
+            .withSchema('turing_app')
+            .updateTable('pitches')
+            .set({
+                fundraising_amount: fundraisingAmount,
+                fundraising_currency: fundraisingCurrency,
+                fundraising_use: fundraisingUse,
+                text_input: textInput,
+                updated_at: new Date(),
+            })
+            .where('id', '=', pitchId)
+            .where('status', '=', 'draft')
+            .returningAll()
+            .executeTakeFirst();
+
+        if (row === undefined) {
+            throw new Error('The draft pitch changed before it could be updated.');
+        }
+
+        return mapPitch(row);
+    }
+
+    /**
+     * Verifies a draft pitch and prevents further pitch edits.
+     *
+     * @param pitchId Pitch identifier.
+     * @returns The verified pitch, or undefined when it is not visible.
+     */
+    public async verify(pitchId: string): Promise<Pitch | undefined> {
+        const current = await this.findById(pitchId);
+        if (current === undefined) {
+            return undefined;
+        }
+
+        assertPitchTransition(current.status, 'verified');
+        const row = await this.database
+            .withSchema('turing_app')
+            .updateTable('pitches')
+            .set({ status: 'verified', updated_at: new Date() })
+            .where('id', '=', pitchId)
+            .where('status', '=', 'draft')
+            .returningAll()
+            .executeTakeFirst();
+
+        if (row === undefined) {
+            throw new Error('The draft pitch changed before it could be verified.');
+        }
+
+        return mapPitch(row);
     }
 
     /**
@@ -144,7 +232,9 @@ function mapPitch(row: PitchRow): Pitch {
         fundraisingCurrency: row.fundraising_currency,
         fundraisingUse: row.fundraising_use,
         id: row.id,
+        status: row.status,
         textInput: row.text_input,
+        updatedAt: row.updated_at,
         userId: row.user_id,
     };
 }

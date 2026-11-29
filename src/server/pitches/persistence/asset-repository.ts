@@ -1,7 +1,9 @@
 import type { Selectable } from 'kysely';
 
-import type { Asset } from '../domain/entities';
-import type { AssetRepository } from '../domain/repositories';
+import type { Asset } from '@/server/pitches/domain/entities';
+import type { AssetUploadStatus } from '@/server/pitches/domain/enums';
+import { assertAssetUploadTransition } from '@/server/pitches/domain/lifecycle';
+import type { AssetRepository } from '@/server/pitches/domain/repositories';
 
 import type { PitchesDatabaseExecutor } from './database';
 import type { AssetsTable } from './tables';
@@ -28,6 +30,42 @@ export class KyselyAssetRepository implements AssetRepository {
             .selectFrom('assets')
             .selectAll()
             .where('id', '=', assetId)
+            .executeTakeFirst();
+
+        return row === undefined ? undefined : mapAsset(row);
+    }
+
+    /**
+     * Moves an asset through its upload lifecycle.
+     *
+     * @param assetId Asset identifier.
+     * @param status Requested lifecycle state.
+     * @returns The updated asset, or undefined when it is not visible.
+     */
+    public async updateUploadStatus(
+        assetId: string,
+        status: AssetUploadStatus,
+    ): Promise<Asset | undefined> {
+        const current = await this.findById(assetId);
+        if (current === undefined) {
+            return undefined;
+        }
+
+        assertAssetUploadTransition(current.uploadStatus, status);
+        if (current.uploadStatus === status) {
+            return current;
+        }
+
+        const row = await this.database
+            .withSchema('turing_app')
+            .updateTable('assets')
+            .set({
+                updated_at: new Date(),
+                upload_status: status,
+            })
+            .where('id', '=', assetId)
+            .where('upload_status', '=', current.uploadStatus)
+            .returningAll()
             .executeTakeFirst();
 
         return row === undefined ? undefined : mapAsset(row);

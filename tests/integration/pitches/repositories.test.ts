@@ -4,10 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { IdentityDatabase } from '@/server/identity/persistence/database';
 import { KyselyIdentityUnitOfWork } from '@/server/identity/persistence/unit-of-work';
-import { AssetAlreadyRegisteredError } from '@/server/pitches/domain/errors';
+import {
+    AssetAlreadyRegisteredError,
+    PitchStateConflictError,
+} from '@/server/pitches/domain/errors';
 import type { PitchesDatabase } from '@/server/pitches/persistence/database';
 import { KyselyPitchUnitOfWork } from '@/server/pitches/persistence/unit-of-work';
-import { createDatabaseClient } from '@/server/platform/database';
+import { createDatabaseClient, runInAuthenticatedTransaction } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
 import { startTestDatabase, stopTestDatabase, type TestDatabase } from '@tests/fixtures/postgres';
 
@@ -42,18 +45,18 @@ describe('pitch repositories integration', () => {
         const result = await context.pitchesUnitOfWork.run(
             owner.id,
             async ({ claims, pitches }) => {
-                const pitch = await pitches.create({
-                    fundraisingAmount: '100000.50',
-                    fundraisingCurrency: 'USD',
-                    fundraisingUse: 'Hire two engineers',
-                    textInput: 'We help independent clinics reduce missed appointments.',
-                    userId: owner.id,
-                });
-                const claim = await claims.create({
-                    claimKind: 'customer',
-                    claimText: 'Independent clinics lose revenue to missed appointments.',
-                    pitchId: pitch.id,
-                });
+                const pitch = await pitches.create(
+                    owner.id,
+                    'We help independent clinics reduce missed appointments.',
+                    '100000.50',
+                    'USD',
+                    'Hire two engineers',
+                );
+                const claim = await claims.create(
+                    pitch.id,
+                    'Independent clinics lose revenue to missed appointments.',
+                    'customer',
+                );
 
                 return {
                     claim,
@@ -81,36 +84,43 @@ describe('pitch repositories integration', () => {
         expect(result.listedClaims).toEqual([result.claim]);
     });
 
-    it('persists deck metadata and protects pitch descendants by owner', async () => {
+    it('persists deck metadata, supports draft review, and protects pitch descendants by owner', async () => {
         const owner = await createUser('deck-owner');
         const otherUser = await createUser('other-owner');
         const context = getContext();
 
         const pitch = await context.pitchesUnitOfWork.run(owner.id, ({ pitches }) =>
-            pitches.create({
-                deckAsset: {
-                    byteSize: BigInt(4_096),
-                    checksum: 'sha256:deck-checksum',
-                    mediaType: 'application/pdf',
-                    originalFilename: 'pitch-deck.pdf',
-                    storageKey: `pitches/${owner.id}/pitch-deck.pdf`,
-                    storageProvider: 'test',
-                },
-                fundraisingAmount: '250000',
-                fundraisingCurrency: 'USD',
-                fundraisingUse: 'Launch in three cities',
-                textInput: null,
-                userId: owner.id,
+            pitches.create(owner.id, null, '250000', 'USD', 'Launch in three cities', {
+                byteSize: BigInt(4_096),
+                checksum: 'sha256:deck-checksum',
+                mediaType: 'application/pdf',
+                originalFilename: 'pitch-deck.pdf',
+                storageKey: `pitches/${owner.id}/pitch-deck.pdf`,
+                storageProvider: 'test',
+                uploadStatus: 'pending',
             }),
         );
 
-        const ownerView = await context.pitchesUnitOfWork.run(owner.id, async ({ assets }) => {
-            if (pitch.deckAssetId === null) {
-                throw new Error('The deck asset was not attached to the pitch.');
-            }
+        const ownerView = await context.pitchesUnitOfWork.run(
+            owner.id,
+            async ({ assets, pitches }) => {
+                if (pitch.deckAssetId === null) {
+                    throw new Error('The deck asset was not attached to the pitch.');
+                }
 
-            return assets.findById(pitch.deckAssetId);
-        });
+                const asset = await assets.updateUploadStatus(pitch.deckAssetId, 'ready');
+                const updatedDraft = await pitches.updateDraft(
+                    pitch.id,
+                    'Customer and market text from the deck.',
+                    '275000',
+                    'USD',
+                    'Launch in three cities',
+                );
+                const verified = await pitches.verify(pitch.id);
+
+                return { asset, updatedDraft, verified };
+            },
+        );
         const otherUserView = await context.pitchesUnitOfWork.run(
             otherUser.id,
             async ({ assets, pitches }) => ({
@@ -123,36 +133,59 @@ describe('pitch repositories integration', () => {
             }),
         );
 
-        expect(ownerView).toMatchObject({
+        expect(ownerView.asset).toMatchObject({
             byteSize: BigInt(4_096),
             checksum: 'sha256:deck-checksum',
             originalFilename: 'pitch-deck.pdf',
-            uploadStatus: 'pending',
+            uploadStatus: 'ready',
         });
-        expect(otherUserView).toEqual({ asset: undefined, pitch: undefined, pitches: [] });
+        expect(ownerView.updatedDraft).toMatchObject({
+            fundraisingAmount: '275000',
+            status: 'draft',
+            textInput: 'Customer and market text from the deck.',
+        });
+        expect(ownerView.verified).toMatchObject({
+            fundraisingAmount: '275000',
+            status: 'verified',
+            textInput: 'Customer and market text from the deck.',
+        });
+        expect(otherUserView).toEqual({
+            asset: undefined,
+            pitch: undefined,
+            pitches: [],
+        });
     });
 
-    it('does not expose an update path for immutable pitches at the database role', async () => {
+    it('rejects changes after founder verification', async () => {
         const owner = await createUser('immutable-pitch');
         const context = getContext();
         const pitch = await context.pitchesUnitOfWork.run(owner.id, ({ pitches }) =>
-            pitches.create({
-                fundraisingAmount: '50000',
-                fundraisingCurrency: 'USD',
-                fundraisingUse: 'Validate demand',
-                textInput: 'A focused pitch.',
-                userId: owner.id,
-            }),
+            pitches.create(owner.id, 'A focused pitch.', '50000', 'USD', 'Validate demand'),
         );
+        await context.pitchesUnitOfWork.run(owner.id, ({ pitches }) => pitches.verify(pitch.id));
 
         await expect(
-            context.pitchesDatabase
-                .withSchema('turing_app')
-                .updateTable('pitches')
-                .set({ text_input: 'An altered pitch.' })
-                .where('id', '=', pitch.id)
-                .execute(),
-        ).rejects.toThrow(/permission denied/i);
+            context.pitchesUnitOfWork.run(owner.id, ({ pitches }) =>
+                pitches.updateDraft(
+                    pitch.id,
+                    'An altered pitch.',
+                    '50000',
+                    'USD',
+                    'Validate demand',
+                ),
+            ),
+        ).rejects.toBeInstanceOf(PitchStateConflictError);
+
+        await expect(
+            runInAuthenticatedTransaction(context.pitchesDatabase, owner.id, (transaction) =>
+                transaction
+                    .withSchema('turing_app')
+                    .updateTable('pitches')
+                    .set({ text_input: 'An altered pitch.' })
+                    .where('id', '=', pitch.id)
+                    .execute(),
+            ),
+        ).rejects.toThrow(/verified pitches cannot be changed/i);
     });
 
     it('translates duplicate asset storage locations into a domain conflict', async () => {
@@ -165,29 +198,23 @@ describe('pitch repositories integration', () => {
             originalFilename: 'pitch-deck.pdf',
             storageKey: `pitches/${owner.id}/duplicate-deck.pdf`,
             storageProvider: 'test',
+            uploadStatus: 'pending' as const,
         };
 
         await context.pitchesUnitOfWork.run(owner.id, ({ pitches }) =>
-            pitches.create({
-                deckAsset,
-                fundraisingAmount: '250000',
-                fundraisingCurrency: 'USD',
-                fundraisingUse: 'Launch in three cities',
-                textInput: null,
-                userId: owner.id,
-            }),
+            pitches.create(owner.id, null, '250000', 'USD', 'Launch in three cities', deckAsset),
         );
 
         await expect(
             context.pitchesUnitOfWork.run(owner.id, ({ pitches }) =>
-                pitches.create({
+                pitches.create(
+                    owner.id,
+                    null,
+                    '250000',
+                    'USD',
+                    'Launch in three cities',
                     deckAsset,
-                    fundraisingAmount: '250000',
-                    fundraisingCurrency: 'USD',
-                    fundraisingUse: 'Launch in three cities',
-                    textInput: null,
-                    userId: owner.id,
-                }),
+                ),
             ),
         ).rejects.toBeInstanceOf(AssetAlreadyRegisteredError);
     });

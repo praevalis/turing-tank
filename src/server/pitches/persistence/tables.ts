@@ -1,6 +1,11 @@
 import type { Generated } from 'kysely';
 
-import type { AssetUploadStatus, ClaimKind, ClaimVerificationStatus } from '../domain/enums';
+import type {
+    AssetUploadStatus,
+    ClaimKind,
+    ClaimVerificationStatus,
+    PitchStatus,
+} from '../domain/enums';
 
 export interface AssetsTable {
     id: string;
@@ -23,7 +28,9 @@ export interface PitchesTable {
     fundraising_amount: string;
     fundraising_currency: string;
     fundraising_use: string;
+    status: PitchStatus;
     created_at: Generated<Date>;
+    updated_at: Generated<Date>;
 }
 
 export interface ClaimsTable {

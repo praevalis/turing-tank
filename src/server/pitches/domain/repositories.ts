@@ -1,13 +1,52 @@
-import type { Asset, Claim, NewClaim, NewPitch, Pitch } from './entities';
+import type { Asset, Claim, Pitch } from './entities';
+import type { AssetUploadStatus } from './enums';
 
 export interface PitchRepository {
     /**
-     * Creates an immutable pitch and, when supplied, its deck asset in one transaction.
+     * Creates a draft pitch and, when supplied, its deck asset in one transaction.
      *
-     * @param input Validated pitch and optional deck metadata.
+     * @param userId User identifier owning the pitch.
+     * @param textInput Optional founder-provided pitch text.
+     * @param fundraisingAmount Required fundraising amount.
+     * @param fundraisingCurrency Currency for the fundraising amount.
+     * @param fundraisingUse Intended use of the fundraising amount.
+     * @param deckAsset Optional prepared deck metadata.
      * @returns The persisted pitch.
      */
-    create(input: NewPitch): Promise<Pitch>;
+    create(
+        userId: string,
+        textInput: string | null,
+        fundraisingAmount: string,
+        fundraisingCurrency: string,
+        fundraisingUse: string,
+        deckAsset?: Omit<Asset, 'createdAt' | 'id' | 'updatedAt'>,
+    ): Promise<Pitch>;
+
+    /**
+     * Updates a draft pitch before founder verification.
+     *
+     * @param pitchId Pitch identifier.
+     * @param textInput Optional founder-provided pitch text.
+     * @param fundraisingAmount Required fundraising amount.
+     * @param fundraisingCurrency Currency for the fundraising amount.
+     * @param fundraisingUse Intended use of the fundraising amount.
+     * @returns The updated pitch, or undefined when it is not visible.
+     */
+    updateDraft(
+        pitchId: string,
+        textInput: string | null,
+        fundraisingAmount: string,
+        fundraisingCurrency: string,
+        fundraisingUse: string,
+    ): Promise<Pitch | undefined>;
+
+    /**
+     * Marks a draft pitch as verified by its founder.
+     *
+     * @param pitchId Pitch identifier.
+     * @returns The verified pitch, or undefined when it is not visible.
+     */
+    verify(pitchId: string): Promise<Pitch | undefined>;
 
     /**
      * Finds a pitch visible to the authenticated user.
@@ -33,16 +72,27 @@ export interface AssetRepository {
      * @returns The asset when it belongs to a visible pitch.
      */
     findById(assetId: string): Promise<Asset | undefined>;
+
+    /**
+     * Moves an asset through its upload lifecycle.
+     *
+     * @param assetId Asset identifier.
+     * @param status Requested lifecycle state.
+     * @returns The updated asset, or undefined when it is not visible.
+     */
+    updateUploadStatus(assetId: string, status: AssetUploadStatus): Promise<Asset | undefined>;
 }
 
 export interface ClaimRepository {
     /**
      * Creates an unverified claim for a visible pitch.
      *
-     * @param input Validated claim values.
+     * @param pitchId Pitch identifier.
+     * @param claimText Claim text.
+     * @param claimKind Claim classification.
      * @returns The persisted claim.
      */
-    create(input: NewClaim): Promise<Claim>;
+    create(pitchId: string, claimText: string, claimKind: Claim['claimKind']): Promise<Claim>;
 
     /**
      * Lists claims belonging to a visible pitch.

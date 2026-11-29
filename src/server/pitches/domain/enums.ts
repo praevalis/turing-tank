@@ -1,5 +1,7 @@
 export type AssetUploadStatus = 'failed' | 'pending' | 'ready';
 
+export type PitchStatus = 'draft' | 'verified';
+
 export type ClaimKind =
     | 'business_model'
     | 'customer'
