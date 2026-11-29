@@ -27,11 +27,19 @@ A work package is a major chunk of effort. A slice is a small, independently rev
 - [x] WP2.3 Establish transaction-scoped authenticated database context and runtime-role security, with verification that prepares the database boundary for user-owned RLS policies.
 - [x] WP2.4 Build sign-up, sign-in, sign-out, and account UI against the completed authentication backend flows.
 
+## WP3: Pitch Intake, Assets, and Claims
+
+- [x] WP3.1 Establish pitch, asset, and claim domain records, PostgreSQL persistence, ownership enforcement, and repository integration tests.
+- [ ] WP3.2 Establish the private deck-asset upload and extraction lifecycle, storage boundary, metadata/checksum validation, and failure states.
+- [ ] WP3.3 Build the authenticated pitch intake and review API for short-pitch or deck input, required fundraising amount/use, optional terms, extraction corrections, and immutable pitch creation after confirmation.
+- [ ] WP3.4 Build the claims API for capturing and reviewing meaningful pitch assertions, keeping claims separate from evidence and leaving new claims unverified until WP4 research.
+- [ ] WP3.5 Build the pitch intake, deck review, extraction correction, and founder-confirmation frontend against the completed backend contracts.
+- [ ] WP3.6 Build the claims capture and review frontend against the completed claims API.
+
 ## Later Work Packages
 
 The following work packages define the implementation scope. Their slices will be added when each package is prepared for execution.
 
-- WP3: Pitch intake, assets, and claims.
 - WP4: Research and evidence.
 - WP5: Investor definitions and agent capabilities.
 - WP6: Session orchestration and live interaction.
