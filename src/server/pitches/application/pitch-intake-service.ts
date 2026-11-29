@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import type { DeckTextExtractor } from '@/server/pitches/domain/deck-text-extractor';
-import type { Asset, Pitch } from '@/server/pitches/domain/entities';
+import type { Asset, Claim, Pitch } from '@/server/pitches/domain/entities';
+import type { ClaimKind } from '@/server/pitches/domain/enums';
 import {
     DeckMetadataMismatchError,
     DeckTextEmptyError,
@@ -172,6 +173,51 @@ export class PitchIntakeService {
      */
     public list(userId: string): Promise<ReadonlyArray<Pitch>> {
         return this.unitOfWork.run(userId, ({ pitches }) => pitches.list());
+    }
+
+    /**
+     * Captures a meaningful assertion for an authenticated founder's pitch.
+     *
+     * @param userId Authenticated user identifier.
+     * @param pitchId Pitch identifier.
+     * @param claimText Founder-provided assertion text.
+     * @param claimKind Classification of the assertion.
+     * @returns The newly captured, unverified claim.
+     * @throws {PitchNotFoundError} When the pitch is not visible.
+     */
+    public createClaim(
+        userId: string,
+        pitchId: string,
+        claimText: string,
+        claimKind: ClaimKind,
+    ): Promise<Claim> {
+        return this.unitOfWork.run(userId, async ({ claims, pitches }) => {
+            const pitch = await pitches.findById(pitchId);
+            if (pitch === undefined) {
+                throw new PitchNotFoundError();
+            }
+
+            return claims.create(pitch.id, claimText, claimKind);
+        });
+    }
+
+    /**
+     * Lists claims captured for an authenticated founder's pitch.
+     *
+     * @param userId Authenticated user identifier.
+     * @param pitchId Pitch identifier.
+     * @returns Claims ordered from oldest to newest.
+     * @throws {PitchNotFoundError} When the pitch is not visible.
+     */
+    public listClaims(userId: string, pitchId: string): Promise<ReadonlyArray<Claim>> {
+        return this.unitOfWork.run(userId, async ({ claims, pitches }) => {
+            const pitch = await pitches.findById(pitchId);
+            if (pitch === undefined) {
+                throw new PitchNotFoundError();
+            }
+
+            return claims.listByPitchId(pitch.id);
+        });
     }
 
     /**

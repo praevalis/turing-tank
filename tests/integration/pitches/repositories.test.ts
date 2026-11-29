@@ -108,12 +108,17 @@ describe('pitch repositories integration', () => {
 
         const ownerView = await context.pitchesUnitOfWork.run(
             owner.id,
-            async ({ assets, pitches }) => {
+            async ({ assets, claims, pitches }) => {
                 if (pitch.deckAssetId === null) {
                     throw new Error('The deck asset was not attached to the pitch.');
                 }
 
                 const asset = await assets.updateUploadStatus(pitch.deckAssetId, 'ready');
+                const claim = await claims.create(
+                    pitch.id,
+                    'Customer retention improves after automated reminders.',
+                    'traction',
+                );
                 const updatedDraft = await pitches.updateDraft(
                     pitch.id,
                     'Customer and market text from the deck.',
@@ -125,16 +130,17 @@ describe('pitch repositories integration', () => {
                 );
                 const verified = await pitches.verify(pitch.id);
 
-                return { asset, updatedDraft, verified };
+                return { asset, claim, updatedDraft, verified };
             },
         );
         const otherUserView = await context.pitchesUnitOfWork.run(
             otherUser.id,
-            async ({ assets, pitches }) => ({
+            async ({ assets, claims, pitches }) => ({
                 asset:
                     pitch.deckAssetId === null
                         ? undefined
                         : await assets.findById(pitch.deckAssetId),
+                claims: await claims.listByPitchId(pitch.id),
                 pitch: await pitches.findById(pitch.id),
                 pitches: await pitches.list(),
             }),
@@ -145,6 +151,10 @@ describe('pitch repositories integration', () => {
             checksum: 'sha256:deck-checksum',
             originalFilename: 'pitch-deck.pdf',
             uploadStatus: 'ready',
+        });
+        expect(ownerView.claim).toMatchObject({
+            claimKind: 'traction',
+            verificationStatus: 'unverified',
         });
         expect(ownerView.updatedDraft).toMatchObject({
             fundraisingAmount: '275000',
@@ -162,6 +172,7 @@ describe('pitch repositories integration', () => {
         });
         expect(otherUserView).toEqual({
             asset: undefined,
+            claims: [],
             pitch: undefined,
             pitches: [],
         });

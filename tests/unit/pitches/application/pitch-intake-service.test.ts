@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PitchIntakeService } from '@/server/pitches/application/pitch-intake-service';
 import type { DeckTextExtractor } from '@/server/pitches/domain/deck-text-extractor';
-import type { Pitch } from '@/server/pitches/domain/entities';
+import type { Claim, Pitch } from '@/server/pitches/domain/entities';
 import { DeckMetadataMismatchError } from '@/server/pitches/domain/errors';
 import type {
     AssetRepository,
@@ -70,6 +70,35 @@ describe('pitch intake service', () => {
         expect(pitches.create).not.toHaveBeenCalled();
         expect(storage.objects).toHaveLength(0);
     });
+
+    it('creates and lists claims through the authenticated pitch boundary', async () => {
+        storage = new MemoryObjectStorage();
+        const pitch = createPitch();
+        const claim = createClaim();
+        const pitches = createPitchRepository(pitch);
+        const claims = createClaimRepository(claim);
+        const service = new PitchIntakeService(
+            createPitchUnitOfWork(pitches, claims),
+            storage,
+            createExtractor(),
+        );
+
+        await expect(
+            service.createClaim(
+                'user-id',
+                'pitch-id',
+                'Independent clinics lose revenue to missed appointments.',
+                'customer',
+            ),
+        ).resolves.toEqual(claim);
+        await expect(service.listClaims('user-id', 'pitch-id')).resolves.toEqual([claim]);
+        expect(claims.create).toHaveBeenCalledWith(
+            'pitch-id',
+            'Independent clinics lose revenue to missed appointments.',
+            'customer',
+        );
+        expect(claims.listByPitchId).toHaveBeenCalledWith('pitch-id');
+    });
 });
 
 function createPitch(): Pitch {
@@ -90,6 +119,19 @@ function createPitch(): Pitch {
     };
 }
 
+function createClaim(): Claim {
+    const now = new Date('2026-01-01T00:00:00.000Z');
+    return {
+        claimKind: 'customer',
+        claimText: 'Independent clinics lose revenue to missed appointments.',
+        createdAt: now,
+        id: 'claim-id',
+        pitchId: 'pitch-id',
+        updatedAt: now,
+        verificationStatus: 'unverified',
+    };
+}
+
 function createPitchRepository(pitch: Pitch): PitchRepository {
     return {
         create: vi.fn(async () => pitch),
@@ -100,16 +142,25 @@ function createPitchRepository(pitch: Pitch): PitchRepository {
     };
 }
 
-function createPitchUnitOfWork(pitches: PitchRepository): PitchUnitOfWork {
-    const assets: AssetRepository = {
-        findById: async () => undefined,
-        updateUploadStatus: async () => undefined,
+function createClaimRepository(claim: Claim): ClaimRepository {
+    return {
+        create: vi.fn(async () => claim),
+        listByPitchId: vi.fn(async () => [claim]),
     };
-    const claims: ClaimRepository = {
+}
+
+function createPitchUnitOfWork(
+    pitches: PitchRepository,
+    claims: ClaimRepository = {
         create: async () => {
             throw new Error('The pitch intake test does not create claims.');
         },
         listByPitchId: async () => [],
+    },
+): PitchUnitOfWork {
+    const assets: AssetRepository = {
+        findById: async () => undefined,
+        updateUploadStatus: async () => undefined,
     };
     const repositories: PitchRepositorySet = { assets, claims, pitches };
 
@@ -118,6 +169,13 @@ function createPitchUnitOfWork(pitches: PitchRepository): PitchUnitOfWork {
             _userId: string,
             operation: (repositories: PitchRepositorySet) => Promise<Result>,
         ): Promise<Result> => operation(repositories),
+    };
+}
+
+function createExtractor(): DeckTextExtractor {
+    return {
+        key: 'pdf-parse-2',
+        extract: async () => 'Extracted candidate pitch text.',
     };
 }
 
