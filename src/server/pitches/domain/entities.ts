@@ -1,13 +1,13 @@
-import type { AssetUploadStatus, ClaimKind, ClaimVerificationStatus, PitchStatus } from './enums';
+import type { AssetUploadStatus, ClaimConfirmationStatus, ClaimKind, PitchStatus } from './enums';
 
 export interface Pitch {
     id: string;
     userId: string;
     deckAssetId: string | null;
     textInput: string | null;
-    fundraisingAmount: string;
-    fundraisingCurrency: string;
-    fundraisingUse: string;
+    fundraisingAmount: string | null;
+    fundraisingCurrency: string | null;
+    fundraisingUse: string | null;
     equityPercentage: string | null;
     status: PitchStatus;
     valuationTerms: string | null;
@@ -33,7 +33,7 @@ export interface Claim {
     pitchId: string;
     claimText: string;
     claimKind: ClaimKind;
-    verificationStatus: ClaimVerificationStatus;
+    confirmationStatus: ClaimConfirmationStatus;
     createdAt: Date;
     updatedAt: Date;
 }

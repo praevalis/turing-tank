@@ -1,13 +1,8 @@
 import type { DatabaseConnection, DatabaseTransaction } from '@/server/platform/database';
-
-import type { AssetsTable, ClaimsTable, PitchesTable } from './tables';
+import type { ApplicationDatabase } from '@/server/platform/database/schema';
 
 /** Kysely table map for pitch persistence. */
-export interface PitchesDatabase {
-    assets: AssetsTable;
-    claims: ClaimsTable;
-    pitches: PitchesTable;
-}
+export type PitchesDatabase = ApplicationDatabase;
 
 /** Database connection or transaction accepted by a pitch repository adapter. */
 export type PitchesDatabaseExecutor =

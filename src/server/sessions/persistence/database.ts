@@ -1,13 +1,8 @@
-import type { PitchesTable } from '@/server/pitches/persistence/tables';
 import type { DatabaseConnection, DatabaseTransaction } from '@/server/platform/database';
-
-import type { SessionsTable } from './tables';
+import type { ApplicationDatabase } from '@/server/platform/database/schema';
 
 /** Kysely table map for session persistence and verified pitch attachment. */
-export interface SessionsDatabase {
-    pitches: PitchesTable;
-    sessions: SessionsTable;
-}
+export type SessionsDatabase = ApplicationDatabase;
 
 /** Database connection or transaction accepted by a session repository adapter. */
 export type SessionsDatabaseExecutor =

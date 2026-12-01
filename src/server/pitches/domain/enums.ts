@@ -17,5 +17,5 @@ export const claimKinds = [
 
 export type ClaimKind = (typeof claimKinds)[number];
 
-export const claimVerificationStatuses = ['unverified'] as const;
-export type ClaimVerificationStatus = (typeof claimVerificationStatuses)[number];
+export const claimConfirmationStatuses = ['confirmed', 'pending', 'rejected'] as const;
+export type ClaimConfirmationStatus = (typeof claimConfirmationStatuses)[number];

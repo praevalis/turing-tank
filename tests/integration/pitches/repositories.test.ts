@@ -38,7 +38,7 @@ describe('pitch repositories integration', () => {
         }
     }, 120_000);
 
-    it('persists text pitches and initially unverified claims', async () => {
+    it('persists text pitches and claims awaiting confirmation', async () => {
         const owner = await createUser('text-pitch');
         const context = getContext();
 
@@ -55,14 +55,15 @@ describe('pitch repositories integration', () => {
                     '12.5',
                     'Pre-money valuation',
                 );
-                const claim = await claims.create(
-                    pitch.id,
-                    'Independent clinics lose revenue to missed appointments.',
-                    'customer',
-                );
+                const claimCount = await claims.createMany(pitch.id, [
+                    {
+                        claimKind: 'customer',
+                        claimText: 'Independent clinics lose revenue to missed appointments.',
+                    },
+                ]);
 
                 return {
-                    claim,
+                    claimCount,
                     listedClaims: await claims.listByPitchId(pitch.id),
                     listedPitches: await pitches.list(),
                     pitch,
@@ -80,13 +81,14 @@ describe('pitch repositories integration', () => {
             valuationTerms: 'Pre-money valuation',
         });
         expect(result.listedPitches).toHaveLength(1);
-        expect(result.claim).toMatchObject({
+        expect(result.claimCount).toBe(1);
+        expect(result.listedClaims).toHaveLength(1);
+        expect(result.listedClaims[0]).toMatchObject({
             claimKind: 'customer',
             claimText: 'Independent clinics lose revenue to missed appointments.',
             pitchId: result.pitch.id,
-            verificationStatus: 'unverified',
+            confirmationStatus: 'pending',
         });
-        expect(result.listedClaims).toEqual([result.claim]);
     });
 
     it('persists deck metadata, supports draft review, and protects pitch descendants by owner', async () => {
@@ -114,23 +116,23 @@ describe('pitch repositories integration', () => {
                 }
 
                 const asset = await assets.updateUploadStatus(pitch.deckAssetId, 'ready');
-                const claim = await claims.create(
-                    pitch.id,
-                    'Customer retention improves after automated reminders.',
-                    'traction',
-                );
-                const updatedDraft = await pitches.updateDraft(
-                    pitch.id,
-                    'Customer and market text from the deck.',
-                    '275000',
-                    'USD',
-                    'Launch in three cities',
-                    '10',
-                    'Post-money valuation',
-                );
+                const claimCount = await claims.createMany(pitch.id, [
+                    {
+                        claimKind: 'traction',
+                        claimText: 'Customer retention improves after automated reminders.',
+                    },
+                ]);
+                const updatedDraft = await pitches.updateDraft(pitch.id, {
+                    equityPercentage: '10',
+                    fundraisingAmount: '275000',
+                    fundraisingCurrency: 'USD',
+                    fundraisingUse: 'Launch in three cities',
+                    textInput: 'Customer and market text from the deck.',
+                    valuationTerms: 'Post-money valuation',
+                });
                 const verified = await pitches.verify(pitch.id);
 
-                return { asset, claim, updatedDraft, verified };
+                return { asset, claimCount, updatedDraft, verified };
             },
         );
         const otherUserView = await context.pitchesUnitOfWork.run(
@@ -152,10 +154,7 @@ describe('pitch repositories integration', () => {
             originalFilename: 'pitch-deck.pdf',
             uploadStatus: 'ready',
         });
-        expect(ownerView.claim).toMatchObject({
-            claimKind: 'traction',
-            verificationStatus: 'unverified',
-        });
+        expect(ownerView.claimCount).toBe(1);
         expect(ownerView.updatedDraft).toMatchObject({
             fundraisingAmount: '275000',
             equityPercentage: '10',
@@ -188,13 +187,7 @@ describe('pitch repositories integration', () => {
 
         await expect(
             context.pitchesUnitOfWork.run(owner.id, ({ pitches }) =>
-                pitches.updateDraft(
-                    pitch.id,
-                    'An altered pitch.',
-                    '50000',
-                    'USD',
-                    'Validate demand',
-                ),
+                pitches.updateDraft(pitch.id, { textInput: 'An altered pitch.' }),
             ),
         ).rejects.toBeInstanceOf(PitchStateConflictError);
 

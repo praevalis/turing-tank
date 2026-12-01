@@ -50,6 +50,14 @@ export class PitchStateConflictError extends TuringError {
     }
 }
 
+export class PitchIncompleteError extends TuringError {
+    public constructor() {
+        super('pitch_incomplete', 'The pitch does not contain all required intake information.', {
+            kind: 'state_conflict',
+        });
+    }
+}
+
 export class PitchNotFoundError extends TuringError {
     public constructor() {
         super('pitch_not_found', 'The pitch could not be found.', {

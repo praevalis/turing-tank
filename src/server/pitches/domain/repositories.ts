@@ -7,18 +7,18 @@ export interface PitchRepository {
      *
      * @param userId User identifier owning the pitch.
      * @param textInput Optional founder-provided pitch text.
-     * @param fundraisingAmount Required fundraising amount.
-     * @param fundraisingCurrency Currency for the fundraising amount.
-     * @param fundraisingUse Intended use of the fundraising amount.
+     * @param fundraisingAmount Optional fundraising amount during draft intake.
+     * @param fundraisingCurrency Optional currency for the fundraising amount.
+     * @param fundraisingUse Optional intended use of the fundraising amount.
      * @param deckAsset Optional prepared deck metadata.
      * @returns The persisted pitch.
      */
     create(
         userId: string,
         textInput: string | null,
-        fundraisingAmount: string,
-        fundraisingCurrency: string,
-        fundraisingUse: string,
+        fundraisingAmount: string | null,
+        fundraisingCurrency: string | null,
+        fundraisingUse: string | null,
         deckAsset?: Omit<Asset, 'createdAt' | 'id' | 'updatedAt'>,
         equityPercentage?: string | null,
         valuationTerms?: string | null,
@@ -28,20 +28,21 @@ export interface PitchRepository {
      * Updates a draft pitch before founder verification.
      *
      * @param pitchId Pitch identifier.
-     * @param textInput Optional founder-provided pitch text.
-     * @param fundraisingAmount Required fundraising amount.
-     * @param fundraisingCurrency Currency for the fundraising amount.
-     * @param fundraisingUse Intended use of the fundraising amount.
+     * @param updates Draft fields to change. Omitted values remain unchanged.
      * @returns The updated pitch, or undefined when it is not visible.
      */
-    updateDraft(
+    updateDraft(pitchId: string, updates: DraftPitchUpdates): Promise<Pitch | undefined>;
+
+    /**
+     * Replaces the private deck asset attached to a draft pitch.
+     *
+     * @param pitchId Pitch identifier.
+     * @param deckAsset Prepared replacement deck metadata.
+     * @returns The updated pitch, or undefined when it is not visible.
+     */
+    replaceDeck(
         pitchId: string,
-        textInput: string | null,
-        fundraisingAmount: string,
-        fundraisingCurrency: string,
-        fundraisingUse: string,
-        equityPercentage?: string | null,
-        valuationTerms?: string | null,
+        deckAsset: Omit<Asset, 'createdAt' | 'id' | 'updatedAt'>,
     ): Promise<Pitch | undefined>;
 
     /**
@@ -87,16 +88,30 @@ export interface AssetRepository {
     updateUploadStatus(assetId: string, status: AssetUploadStatus): Promise<Asset | undefined>;
 }
 
+export interface DraftPitchUpdates {
+    textInput?: string | null;
+    fundraisingAmount?: string | null;
+    fundraisingCurrency?: string | null;
+    fundraisingUse?: string | null;
+    equityPercentage?: string | null;
+    valuationTerms?: string | null;
+}
+
 export interface ClaimRepository {
     /**
-     * Creates an unverified claim for a visible pitch.
+     * Creates a batch of claims awaiting confirmation for a visible pitch.
      *
      * @param pitchId Pitch identifier.
-     * @param claimText Claim text.
-     * @param claimKind Claim classification.
-     * @returns The persisted claim.
+     * @param claims Claims recognized from the pitch input.
+     * @returns The number of persisted claims.
      */
-    create(pitchId: string, claimText: string, claimKind: Claim['claimKind']): Promise<Claim>;
+    createMany(
+        pitchId: string,
+        claims: ReadonlyArray<{
+            claimText: string;
+            claimKind: Claim['claimKind'];
+        }>,
+    ): Promise<number>;
 
     /**
      * Lists claims belonging to a visible pitch.

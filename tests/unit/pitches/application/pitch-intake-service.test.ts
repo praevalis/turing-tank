@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PitchIntakeService } from '@/server/pitches/application/pitch-intake-service';
-import type { DeckTextExtractor } from '@/server/pitches/domain/deck-text-extractor';
 import type { Claim, Pitch } from '@/server/pitches/domain/entities';
 import { DeckMetadataMismatchError } from '@/server/pitches/domain/errors';
 import type {
@@ -20,21 +19,15 @@ describe('pitch intake service', () => {
         storage = undefined;
     });
 
-    it('stores a deck, extracts candidate text, and creates a draft pitch', async () => {
+    it('stores a deck without populating pitch text input', async () => {
         storage = new MemoryObjectStorage();
         const pitch = createPitch();
         const pitches = createPitchRepository(pitch);
-        const extractor: DeckTextExtractor = {
-            key: 'pdf-parse-2',
-            extract: async () => 'Extracted candidate pitch text.',
-        };
-        const service = new PitchIntakeService(createPitchUnitOfWork(pitches), storage, extractor);
+        const service = new PitchIntakeService(createPitchUnitOfWork(pitches), storage);
 
         const result = await service.createDeckDraft(
             'user-id',
-            '250000',
-            'USD',
-            'Launch in three cities',
+            null,
             'pitch-deck.pdf',
             'application/pdf',
             new TextEncoder().encode('deck bytes'),
@@ -42,6 +35,7 @@ describe('pitch intake service', () => {
 
         expect(result).toEqual(pitch);
         expect(pitches.create).toHaveBeenCalledOnce();
+        expect(result.textInput).toBeNull();
         expect(storage.objects).toHaveLength(1);
     });
 
@@ -49,18 +43,12 @@ describe('pitch intake service', () => {
         storage = new MemoryObjectStorage(true);
         const pitch = createPitch();
         const pitches = createPitchRepository(pitch);
-        const extractor: DeckTextExtractor = {
-            key: 'pdf-parse-2',
-            extract: async () => 'Candidate text.',
-        };
-        const service = new PitchIntakeService(createPitchUnitOfWork(pitches), storage, extractor);
+        const service = new PitchIntakeService(createPitchUnitOfWork(pitches), storage);
 
         await expect(
             service.createDeckDraft(
                 'user-id',
-                '250000',
-                'USD',
-                'Launch in three cities',
+                null,
                 'pitch-deck.pdf',
                 'application/pdf',
                 new TextEncoder().encode('deck bytes'),
@@ -71,32 +59,15 @@ describe('pitch intake service', () => {
         expect(storage.objects).toHaveLength(0);
     });
 
-    it('creates and lists claims through the authenticated pitch boundary', async () => {
+    it('lists claims through the authenticated pitch boundary', async () => {
         storage = new MemoryObjectStorage();
         const pitch = createPitch();
         const claim = createClaim();
         const pitches = createPitchRepository(pitch);
         const claims = createClaimRepository(claim);
-        const service = new PitchIntakeService(
-            createPitchUnitOfWork(pitches, claims),
-            storage,
-            createExtractor(),
-        );
+        const service = new PitchIntakeService(createPitchUnitOfWork(pitches, claims), storage);
 
-        await expect(
-            service.createClaim(
-                'user-id',
-                'pitch-id',
-                'Independent clinics lose revenue to missed appointments.',
-                'customer',
-            ),
-        ).resolves.toEqual(claim);
         await expect(service.listClaims('user-id', 'pitch-id')).resolves.toEqual([claim]);
-        expect(claims.create).toHaveBeenCalledWith(
-            'pitch-id',
-            'Independent clinics lose revenue to missed appointments.',
-            'customer',
-        );
         expect(claims.listByPitchId).toHaveBeenCalledWith('pitch-id');
     });
 });
@@ -112,7 +83,7 @@ function createPitch(): Pitch {
         fundraisingUse: 'Launch in three cities',
         id: 'pitch-id',
         status: 'draft',
-        textInput: 'Extracted candidate pitch text.',
+        textInput: null,
         updatedAt: now,
         userId: 'user-id',
         valuationTerms: null,
@@ -127,8 +98,8 @@ function createClaim(): Claim {
         createdAt: now,
         id: 'claim-id',
         pitchId: 'pitch-id',
+        confirmationStatus: 'pending',
         updatedAt: now,
-        verificationStatus: 'unverified',
     };
 }
 
@@ -137,6 +108,7 @@ function createPitchRepository(pitch: Pitch): PitchRepository {
         create: vi.fn(async () => pitch),
         findById: async () => pitch,
         list: async () => [pitch],
+        replaceDeck: async () => pitch,
         updateDraft: async () => pitch,
         verify: async () => pitch,
     };
@@ -144,7 +116,7 @@ function createPitchRepository(pitch: Pitch): PitchRepository {
 
 function createClaimRepository(claim: Claim): ClaimRepository {
     return {
-        create: vi.fn(async () => claim),
+        createMany: vi.fn(async () => 1),
         listByPitchId: vi.fn(async () => [claim]),
     };
 }
@@ -152,9 +124,7 @@ function createClaimRepository(claim: Claim): ClaimRepository {
 function createPitchUnitOfWork(
     pitches: PitchRepository,
     claims: ClaimRepository = {
-        create: async () => {
-            throw new Error('The pitch intake test does not create claims.');
-        },
+        createMany: async () => 0,
         listByPitchId: async () => [],
     },
 ): PitchUnitOfWork {
@@ -169,13 +139,6 @@ function createPitchUnitOfWork(
             _userId: string,
             operation: (repositories: PitchRepositorySet) => Promise<Result>,
         ): Promise<Result> => operation(repositories),
-    };
-}
-
-function createExtractor(): DeckTextExtractor {
-    return {
-        key: 'pdf-parse-2',
-        extract: async () => 'Extracted candidate pitch text.',
     };
 }
 

@@ -2,8 +2,8 @@ import type { Generated } from 'kysely';
 
 import type {
     AssetUploadStatus,
+    ClaimConfirmationStatus,
     ClaimKind,
-    ClaimVerificationStatus,
     PitchStatus,
 } from '../domain/enums';
 
@@ -25,14 +25,14 @@ export interface PitchesTable {
     user_id: string;
     deck_asset_id: string | null;
     text_input: string | null;
-    fundraising_amount: string;
-    fundraising_currency: string;
-    fundraising_use: string;
+    fundraising_amount: string | null;
+    fundraising_currency: string | null;
+    fundraising_use: string | null;
     equity_percentage: string | null;
+    valuation_terms: string | null;
     status: PitchStatus;
     created_at: Generated<Date>;
     updated_at: Generated<Date>;
-    valuation_terms: string | null;
 }
 
 export interface ClaimsTable {
@@ -40,7 +40,7 @@ export interface ClaimsTable {
     pitch_id: string;
     claim_text: string;
     claim_kind: ClaimKind;
-    verification_status: ClaimVerificationStatus;
+    confirmation_status: ClaimConfirmationStatus;
     created_at: Generated<Date>;
     updated_at: Generated<Date>;
 }

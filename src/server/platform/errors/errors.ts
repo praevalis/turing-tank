@@ -1,6 +1,6 @@
 import { TuringError } from './turing-error';
 
-export type FieldErrors = Readonly<Record<string, string>>;
+export type FieldErrors = Record<string, string>;
 
 export class MalformedRequestError extends TuringError {
     public constructor() {

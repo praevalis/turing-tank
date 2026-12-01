@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { getFieldErrors, getFormValue } from '@/app/api/parse-request-body';
 import type { Asset, Pitch } from '@/server/pitches/domain/entities';
 import { InvalidInputError, MalformedRequestError } from '@/server/platform/errors';
 
@@ -30,45 +31,38 @@ const equityPercentageSchema = z
         message: 'Equity percentage must be between 0 and 100.',
     });
 
-const optionalTerms = {
-    equityPercentage: equityPercentageSchema.nullable().optional().default(null),
-    valuationTerms: z.string().trim().max(2_000).nullable().optional().default(null),
-};
-
-const requiredPitchFields = {
-    fundraisingAmount: fundraisingAmountSchema,
-    fundraisingCurrency: currencySchema,
-    fundraisingUse: fundraisingUseSchema,
-    ...optionalTerms,
-};
-
 export const createTextPitchRequestSchema = z.object({
     textInput: z.string().trim().min(1).max(100_000),
-    ...requiredPitchFields,
 });
 
 export const updatePitchRequestSchema = z.object({
-    textInput: z.string().trim().min(1).max(100_000).nullable(),
-    ...requiredPitchFields,
+    textInput: z.string().trim().min(1).max(100_000).nullable().optional(),
+    fundraisingAmount: fundraisingAmountSchema.nullable().optional(),
+    fundraisingCurrency: currencySchema.nullable().optional(),
+    fundraisingUse: fundraisingUseSchema.nullable().optional(),
+    equityPercentage: equityPercentageSchema.nullable().optional(),
+    valuationTerms: z.string().trim().max(2_000).nullable().optional(),
 });
 
-const createDeckPitchRequestSchema = z.object(requiredPitchFields);
+const createDeckPitchRequestSchema = z.object({
+    textInput: z.string().trim().min(1).max(100_000).nullable().optional().default(null),
+});
 
 export type CreateDeckPitchRequest = z.output<typeof createDeckPitchRequestSchema>;
 
 export interface PitchResponse {
-    asset?: AssetResponse;
-    createdAt: string;
-    deckAssetId: string | null;
-    equityPercentage: string | null;
-    fundraisingAmount: string;
-    fundraisingCurrency: string;
-    fundraisingUse: string;
     id: string;
-    status: Pitch['status'];
+    asset?: AssetResponse;
+    deckAssetId: string | null;
     textInput: string | null;
-    updatedAt: string;
+    fundraisingAmount: string | null;
+    fundraisingCurrency: string | null;
+    fundraisingUse: string | null;
+    equityPercentage: string | null;
     valuationTerms: string | null;
+    status: Pitch['status'];
+    createdAt: string;
+    updatedAt: string;
 }
 
 export interface AssetResponse {
@@ -101,11 +95,7 @@ export async function parseDeckPitchRequest(
     }
 
     const parsed = createDeckPitchRequestSchema.safeParse({
-        equityPercentage: getFormValue(formData, 'equityPercentage'),
-        fundraisingAmount: getFormValue(formData, 'fundraisingAmount'),
-        fundraisingCurrency: getFormValue(formData, 'fundraisingCurrency'),
-        fundraisingUse: getFormValue(formData, 'fundraisingUse'),
-        valuationTerms: getFormValue(formData, 'valuationTerms'),
+        textInput: getFormValue(formData, 'textInput'),
     });
     const file = formData.get('deck');
     const fieldErrors = parsed.success ? {} : getFieldErrors(parsed.error);
@@ -125,49 +115,29 @@ export async function parseDeckPitchRequest(
 export function toPitchResponse(pitch: Pitch, asset?: Asset): PitchResponse {
     return {
         ...(asset === undefined ? {} : { asset: toAssetResponse(asset) }),
-        createdAt: pitch.createdAt.toISOString(),
+        id: pitch.id,
         deckAssetId: pitch.deckAssetId,
-        equityPercentage: pitch.equityPercentage,
+        textInput: pitch.textInput,
         fundraisingAmount: pitch.fundraisingAmount,
         fundraisingCurrency: pitch.fundraisingCurrency,
         fundraisingUse: pitch.fundraisingUse,
-        id: pitch.id,
-        status: pitch.status,
-        textInput: pitch.textInput,
-        updatedAt: pitch.updatedAt.toISOString(),
+        equityPercentage: pitch.equityPercentage,
         valuationTerms: pitch.valuationTerms,
+        status: pitch.status,
+        createdAt: pitch.createdAt.toISOString(),
+        updatedAt: pitch.updatedAt.toISOString(),
     };
-}
-
-function getFieldErrors(error: z.ZodError): Record<string, string> {
-    const fieldErrors: Record<string, string> = {};
-
-    for (const issue of error.issues) {
-        const field = issue.path[0];
-        if (typeof field !== 'string' || fieldErrors[field] !== undefined) {
-            continue;
-        }
-
-        fieldErrors[field] = issue.message;
-    }
-
-    return fieldErrors;
-}
-
-function getFormValue(formData: FormData, field: string): string | null {
-    const value = formData.get(field);
-    return typeof value === 'string' ? value : null;
 }
 
 function toAssetResponse(asset: Asset): AssetResponse {
     return {
+        id: asset.id,
         byteSize: asset.byteSize.toString(),
         checksum: asset.checksum,
-        createdAt: asset.createdAt.toISOString(),
-        id: asset.id,
         mediaType: asset.mediaType,
         originalFilename: asset.originalFilename,
-        updatedAt: asset.updatedAt.toISOString(),
         uploadStatus: asset.uploadStatus,
+        createdAt: asset.createdAt.toISOString(),
+        updatedAt: asset.updatedAt.toISOString(),
     };
 }

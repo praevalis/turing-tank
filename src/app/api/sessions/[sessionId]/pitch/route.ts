@@ -3,41 +3,151 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runAuthenticatedApiRequest } from '@/app/api/authenticated-request';
 import { createErrorResponse } from '@/app/api/error-response';
 import { parseRequestBody } from '@/app/api/parse-request-body';
-import { createSessionsApplication } from '@/server/sessions/composition';
+import {
+    createTextPitchRequestSchema,
+    parseDeckPitchRequest,
+    toPitchResponse,
+    updatePitchRequestSchema,
+} from '@/app/api/pitches/pitch-dtos';
+import { createPitchesApplication } from '@/server/pitches/composition';
+import { PitchNotFoundError } from '@/server/pitches/domain/errors';
+import {
+    createSessionIntakeApplication,
+    createSessionsApplication,
+} from '@/server/sessions/composition';
 import { SessionNotFoundError } from '@/server/sessions/domain/errors';
 
-import { attachPitchRequestSchema, toSessionResponse } from '../../session-dtos';
+import { toSessionResponse } from '../../session-dtos';
 
 interface SessionPitchRouteContext {
     params: Promise<{ sessionId: string }>;
 }
 
-/** Attaches a verified pitch and starts the active session phase. */
-export async function PUT(
+/** Creates and attaches the first draft pitch for an intake session. */
+export async function POST(
     request: NextRequest,
     { params }: SessionPitchRouteContext,
 ): Promise<Response> {
     return runAuthenticatedApiRequest(request, async (user) => {
-        let application: ReturnType<typeof createSessionsApplication> | undefined;
+        let sessionsApplication: ReturnType<typeof createSessionIntakeApplication> | undefined;
 
         try {
-            const { sessionId } = await params;
-            const input = await parseRequestBody(request, attachPitchRequestSchema);
-            application = createSessionsApplication();
-            const session = await application.service.attachPitch(
-                user.id,
-                sessionId,
-                input.pitchId,
-            );
-            if (session === undefined) {
-                throw new SessionNotFoundError();
-            }
+            sessionsApplication = createSessionIntakeApplication();
 
-            return NextResponse.json({ data: toSessionResponse(session) });
+            const { sessionId } = await params;
+            const result =
+                request.headers.get('content-type')?.startsWith('multipart/form-data') === true
+                    ? await createDeckPitch(user.id, sessionId, request, sessionsApplication)
+                    : await createTextPitch(user.id, sessionId, request, sessionsApplication);
+
+            return NextResponse.json(
+                {
+                    data: {
+                        pitch: toPitchResponse(result.pitch),
+                        session: toSessionResponse(result.session),
+                    },
+                },
+                { status: 201 },
+            );
         } catch (error: unknown) {
             return createErrorResponse(error);
         } finally {
-            await application?.close();
+            await sessionsApplication?.close();
         }
     });
+}
+
+/** Returns the draft pitch currently attached to an intake session. */
+export async function GET(
+    request: NextRequest,
+    { params }: SessionPitchRouteContext,
+): Promise<Response> {
+    return runAuthenticatedApiRequest(request, async (user) => {
+        let sessionsApplication: ReturnType<typeof createSessionsApplication> | undefined;
+        let pitchesApplication: ReturnType<typeof createPitchesApplication> | undefined;
+
+        try {
+            const { sessionId } = await params;
+            sessionsApplication = createSessionsApplication();
+            const session = await sessionsApplication.service.get(user.id, sessionId);
+            if (session === undefined) {
+                throw new SessionNotFoundError();
+            }
+            if (session.pitchId === null) {
+                return NextResponse.json({
+                    data: { pitch: null, session: toSessionResponse(session) },
+                });
+            }
+
+            pitchesApplication = createPitchesApplication();
+            const review = await pitchesApplication.service.getReview(user.id, session.pitchId);
+            if (review === undefined) {
+                throw new PitchNotFoundError();
+            }
+
+            return NextResponse.json({
+                data: {
+                    pitch: toPitchResponse(review.pitch, review.asset),
+                    session: toSessionResponse(session),
+                },
+            });
+        } catch (error: unknown) {
+            return createErrorResponse(error);
+        } finally {
+            await Promise.all([sessionsApplication?.close(), pitchesApplication?.close()]);
+        }
+    });
+}
+
+/** Progressively updates the draft pitch attached to an intake session. */
+export async function PATCH(
+    request: NextRequest,
+    { params }: SessionPitchRouteContext,
+): Promise<Response> {
+    return runAuthenticatedApiRequest(request, async (user) => {
+        let sessionsApplication: ReturnType<typeof createSessionIntakeApplication> | undefined;
+
+        try {
+            const { sessionId } = await params;
+            sessionsApplication = createSessionIntakeApplication();
+
+            const input = await parseRequestBody(request, updatePitchRequestSchema);
+            const result = await sessionsApplication.service.updateDraft(user.id, sessionId, input);
+
+            return NextResponse.json({ data: toPitchResponse(result.pitch) });
+        } catch (error: unknown) {
+            return createErrorResponse(error);
+        } finally {
+            await sessionsApplication?.close();
+        }
+    });
+}
+
+/** Creates a draft pitch from validated founder text input. */
+async function createTextPitch(
+    userId: string,
+    sessionId: string,
+    request: NextRequest,
+    application: ReturnType<typeof createSessionIntakeApplication>,
+) {
+    const input = await parseRequestBody(request, createTextPitchRequestSchema);
+    return application.service.createTextDraft(userId, sessionId, input.textInput);
+}
+
+/** Creates a draft pitch from validated multipart deck input. */
+async function createDeckPitch(
+    userId: string,
+    sessionId: string,
+    request: NextRequest,
+    application: ReturnType<typeof createSessionIntakeApplication>,
+) {
+    const { fields, file } = await parseDeckPitchRequest(request);
+    return application.service.createDeckDraft(
+        userId,
+        sessionId,
+        fields.textInput,
+        file.name,
+        file.type || 'application/octet-stream',
+        new Uint8Array(await file.arrayBuffer()),
+    );
 }

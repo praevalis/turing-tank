@@ -1,5 +1,10 @@
+import type { Pitch } from './entities';
 import type { AssetUploadStatus, PitchStatus } from './enums';
-import { AssetUploadStateConflictError, PitchStateConflictError } from './errors';
+import {
+    AssetUploadStateConflictError,
+    PitchIncompleteError,
+    PitchStateConflictError,
+} from './errors';
 
 /**
  * Checks whether a pitch can move to a new lifecycle state.
@@ -18,6 +23,28 @@ export function assertPitchTransition(current: PitchStatus, next: PitchStatus): 
     }
 
     throw new PitchStateConflictError();
+}
+
+/**
+ * Checks whether a draft contains the fields required before verification.
+ *
+ * @param pitch Draft pitch to validate.
+ * @throws {PitchIncompleteError} When input or fundraising information is missing.
+ */
+export function assertPitchReadyForVerification(
+    pitch: Pick<
+        Pitch,
+        'textInput' | 'deckAssetId' | 'fundraisingAmount' | 'fundraisingCurrency' | 'fundraisingUse'
+    >,
+): void {
+    if (
+        (pitch.textInput === null && pitch.deckAssetId === null) ||
+        pitch.fundraisingAmount === null ||
+        pitch.fundraisingCurrency === null ||
+        pitch.fundraisingUse === null
+    ) {
+        throw new PitchIncompleteError();
+    }
 }
 
 /**

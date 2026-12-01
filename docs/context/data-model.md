@@ -66,7 +66,7 @@ erDiagram
         uuid pitch_id FK
         text claim_text
         text claim_kind
-        text verification_status
+        text confirmation_status
         timestamptz created_at
         timestamptz updated_at
     }
@@ -259,17 +259,17 @@ The credential type determines which authentication fields are valid. A password
 
 ## Pitches, Assets, and Claims
 
-`Pitch` is a reusable input package for one idea. It contains the required fundraising amount and intended use, plus at least one of `text_input` or `deck_asset_id`. `text_input` is founder-provided short-pitch content; it does not hold a copy of extracted deck text. Founder-provided equity and valuation expectations are optional pitch terms and remain nullable when the founder does not provide them. A session can begin its intake without a pitch, then selects the confirmed pitch before questioning; the same pitch can be selected by independent sessions.
+`Pitch` is a reusable input package for one idea. During `draft`, it can be progressively populated and may temporarily omit fundraising information, but it must contain at least one of `text_input` or `deck_asset_id`. Before confirmation, the fundraising fields must also be complete. `text_input` is founder-provided short-pitch content; it does not hold a copy of extracted deck text. Founder-provided equity and valuation expectations are optional pitch terms and remain nullable when the founder does not provide them. A session can begin its intake without a pitch, create and attach a draft pitch on its first input, and resume updates until the pitch is ready for claim confirmation. The same confirmed pitch can be selected by independent sessions.
 
 A pitch starts as a `draft` while the system proposes claims from transient source text and the founder reviews the intake. Founder confirmation moves it to `verified`; verified pitch content cannot be changed. A revised pitch is represented by another pitch record without a predecessor link. This keeps each session tied to the exact confirmed input without creating a pitch revision model.
 
 `Asset` represents a file stored outside the database. It keeps the object-storage location and file metadata needed to retrieve and validate the file. It does not store the file contents or a permanent access URL. The pitch owns the asset relationship, so the asset does not repeat `user_id`.
 
-`Claim` represents a meaningful assertion proposed from the pitch's transient source text and confirmed as part of founder review. Claims belong to the pitch and give research a focused subject. Founder confirmation and research verification are separate concerns: a claim can be accepted by the founder while remaining unverified when research does not produce a reliable source. The extracted source body is not stored as a second durable record.
+`Claim` represents a meaningful assertion proposed from the pitch's transient source text and reviewed as part of intake confirmation. Claims belong to the pitch and give research a focused subject. The intake workflow recognizes and persists claims as a batch; claims are not created through a standalone API operation. `confirmation_status` records whether the proposal is pending, confirmed, or rejected by the founder. Evidence is represented through the `evidence_claims` relationship rather than a duplicate claim-level evidence flag. The extracted source body is not stored as a second durable record.
 
 ## Sessions and Investors
 
-`Session` is the durable record of one rehearsal. It belongs to one user and stores lifecycle and active-time information for the rehearsal. A session may begin in intake with a null `pitch_id`; the confirmed pitch is attached before live questioning begins.
+`Session` is the durable record of one rehearsal. It belongs to one user and stores lifecycle and active-time information for the rehearsal. A session may begin in `intake` with a null `pitch_id`, remain in `intake` while its draft pitch is progressively populated, move to `review` after claim recognition completes, and become `active` only after founder confirmation.
 
 The session panel is represented by `session_investor_definitions`. This is a physical join table rather than a separate domain entity. It contains three distinct UUID references to `InvestorDefinition`. It stores membership only. Runtime questioning and negotiation order are not persisted in the panel membership record.
 

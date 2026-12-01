@@ -35,7 +35,8 @@ export async function parseRequestBody<Schema extends z.ZodType>(
     return result.data;
 }
 
-function getFieldErrors(error: z.ZodError): FieldErrors {
+/** Converts the first issue for each top-level field into transport field errors. */
+export function getFieldErrors(error: z.ZodError): FieldErrors {
     const fieldErrors: Record<string, string> = {};
 
     for (const issue of error.issues) {
@@ -48,4 +49,10 @@ function getFieldErrors(error: z.ZodError): FieldErrors {
     }
 
     return fieldErrors;
+}
+
+/** Returns a string form value or null when the form field is not text. */
+export function getFormValue(formData: FormData, field: string): string | null {
+    const value = formData.get(field);
+    return typeof value === 'string' ? value : null;
 }

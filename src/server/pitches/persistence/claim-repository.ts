@@ -19,35 +19,41 @@ export class KyselyClaimRepository implements ClaimRepository {
     }
 
     /**
-     * Creates an initially unverified claim for a visible pitch.
+     * Creates claims awaiting confirmation for a visible pitch.
      *
      * @param pitchId Pitch identifier.
-     * @param claimText Claim text.
-     * @param claimKind Claim classification.
-     * @returns The persisted claim.
+     * @param claims Claims recognized from the pitch input.
+     * @returns The number of persisted claims.
      */
-    public async create(
+    public async createMany(
         pitchId: string,
-        claimText: string,
-        claimKind: Claim['claimKind'],
-    ): Promise<Claim> {
+        claims: ReadonlyArray<{
+            claimText: string;
+            claimKind: Claim['claimKind'];
+        }>,
+    ): Promise<number> {
+        if (claims.length === 0) {
+            return 0;
+        }
+
         const now = new Date();
-        const row = await this.database
+        await this.database
             .withSchema('turing_app')
             .insertInto('claims')
-            .values({
-                claim_kind: claimKind,
-                claim_text: claimText,
-                created_at: now,
-                id: randomUUID(),
-                pitch_id: pitchId,
-                updated_at: now,
-                verification_status: 'unverified',
-            })
-            .returningAll()
-            .executeTakeFirstOrThrow();
+            .values(
+                claims.map(({ claimKind, claimText }) => ({
+                    id: randomUUID(),
+                    pitch_id: pitchId,
+                    claim_kind: claimKind,
+                    claim_text: claimText,
+                    confirmation_status: 'pending' as const,
+                    created_at: now,
+                    updated_at: now,
+                })),
+            )
+            .execute();
 
-        return mapClaim(row);
+        return claims.length;
     }
 
     /**
@@ -71,12 +77,12 @@ export class KyselyClaimRepository implements ClaimRepository {
 
 function mapClaim(row: ClaimRow): Claim {
     return {
-        claimKind: row.claim_kind,
-        claimText: row.claim_text,
-        createdAt: row.created_at,
         id: row.id,
         pitchId: row.pitch_id,
+        claimKind: row.claim_kind,
+        claimText: row.claim_text,
+        confirmationStatus: row.confirmation_status,
+        createdAt: row.created_at,
         updatedAt: row.updated_at,
-        verificationStatus: row.verification_status,
     };
 }

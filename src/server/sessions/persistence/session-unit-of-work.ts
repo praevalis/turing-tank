@@ -17,7 +17,7 @@ export class KyselySessionUnitOfWork implements SessionUnitOfWork {
      * Runs session repository work inside a transaction-scoped user context.
      *
      * @param userId Authenticated user identifier.
-     * @param operation Repository operations to execute atomically.
+     * @param operation Session repository operations to execute atomically.
      * @returns The value returned by the operation after commit.
      */
     public async run<Result>(

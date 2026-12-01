@@ -1,2 +1,2 @@
-export const sessionStatuses = ['active', 'intake'] as const;
+export const sessionStatuses = ['active', 'intake', 'review'] as const;
 export type SessionStatus = (typeof sessionStatuses)[number];

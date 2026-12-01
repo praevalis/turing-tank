@@ -9,7 +9,7 @@ import { KyselyPitchUnitOfWork } from '@/server/pitches/persistence/unit-of-work
 import { createDatabaseClient } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
 import type { SessionsDatabase } from '@/server/sessions/persistence/database';
-import { KyselySessionUnitOfWork } from '@/server/sessions/persistence/unit-of-work';
+import { KyselySessionUnitOfWork } from '@/server/sessions/persistence/session-unit-of-work';
 import { startTestDatabase, stopTestDatabase, type TestDatabase } from '@tests/fixtures/postgres';
 
 describe('session repositories integration', () => {
@@ -41,7 +41,7 @@ describe('session repositories integration', () => {
         }
     }, 120_000);
 
-    it('starts in intake and activates only after attaching a verified pitch', async () => {
+    it('keeps intake resumable until review and activates only after verification', async () => {
         const context = getContext();
         const owner = await createUser('session-owner');
         const session = await context.sessionsUnitOfWork.run(owner.id, ({ sessions }) =>
@@ -58,9 +58,19 @@ describe('session repositories integration', () => {
             userId: owner.id,
         });
 
+        const review = await context.sessionsUnitOfWork.run(owner.id, ({ sessions }) =>
+            sessions.attachDraftPitch(session.id, pitch.id),
+        );
+        expect(review).toMatchObject({ pitchId: pitch.id, status: 'intake' });
+
+        const reviewSession = await context.sessionsUnitOfWork.run(owner.id, ({ sessions }) =>
+            sessions.beginReview(session.id),
+        );
+        expect(reviewSession).toMatchObject({ pitchId: pitch.id, status: 'review' });
+
         await context.pitchesUnitOfWork.run(owner.id, ({ pitches }) => pitches.verify(pitch.id));
         const active = await context.sessionsUnitOfWork.run(owner.id, ({ sessions }) =>
-            sessions.attachVerifiedPitch(session.id, pitch.id),
+            sessions.activate(session.id, pitch.id),
         );
 
         expect(active).toMatchObject({

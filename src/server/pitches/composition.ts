@@ -3,7 +3,6 @@ import { createDatabaseClient } from '@/server/platform/database';
 import { createObjectStorageApplication } from '@/server/platform/storage';
 
 import { PitchIntakeService } from './application/pitch-intake-service';
-import { PdfDeckTextExtractor } from './extraction/pdf-deck-text-extractor';
 import type { PitchesDatabase } from './persistence/database';
 import { KyselyPitchUnitOfWork } from './persistence/unit-of-work';
 
@@ -22,10 +21,6 @@ export function createPitchesApplication(databaseUrl?: string): PitchesApplicati
         close: async () => {
             await Promise.all([database.destroy(), objectStorage.close()]);
         },
-        service: new PitchIntakeService(
-            new KyselyPitchUnitOfWork(database),
-            objectStorage.storage,
-            new PdfDeckTextExtractor(),
-        ),
+        service: new PitchIntakeService(new KyselyPitchUnitOfWork(database), objectStorage.storage),
     };
 }
