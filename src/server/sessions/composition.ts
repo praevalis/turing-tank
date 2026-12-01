@@ -1,3 +1,4 @@
+import { PdfDeckTextExtractor } from '@/server/pitches/extraction/pdf-deck-text-extractor';
 import { getServerConfig } from '@/server/platform/config';
 import { createDatabaseClient } from '@/server/platform/database';
 import { createObjectStorageApplication } from '@/server/platform/storage';
@@ -42,6 +43,7 @@ export function createSessionIntakeApplication(databaseUrl?: string): SessionInt
         service: new SessionIntakeService(
             new KyselySessionIntakeUnitOfWork(database),
             objectStorage.storage,
+            new PdfDeckTextExtractor(),
         ),
     };
 }

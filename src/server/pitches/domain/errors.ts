@@ -34,6 +34,15 @@ export class DeckTextEmptyError extends TuringError {
     }
 }
 
+export class DeckTextExtractionError extends TuringError {
+    public constructor(cause?: unknown) {
+        super('deck_text_extraction_failed', 'The deck could not be read.', {
+            cause,
+            kind: 'invalid_input',
+        });
+    }
+}
+
 export class UnsupportedDeckMediaTypeError extends TuringError {
     public constructor() {
         super('deck_media_type_unsupported', 'The deck media type is not supported.', {

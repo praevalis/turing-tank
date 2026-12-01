@@ -1,3 +1,4 @@
+import type { AssetRepository } from '@/server/pitches/domain/repositories';
 import type { PitchRepository } from '@/server/pitches/domain/repositories';
 
 import type { Session } from './entities';
@@ -65,12 +66,13 @@ export interface SessionIntakeUnitOfWork {
      * Runs session and pitch intake work inside one authenticated transaction.
      *
      * @param userId Authenticated user identifier.
-     * @param operation Session and pitch repository operations to execute atomically.
+     * @param operation Asset, session, and pitch repository operations to execute atomically.
      * @returns The value returned by the operation after commit.
      */
     run<Result>(
         userId: string,
         operation: (repositories: {
+            assets: AssetRepository;
             pitches: PitchRepository;
             sessions: SessionRepository;
         }) => Promise<Result>,

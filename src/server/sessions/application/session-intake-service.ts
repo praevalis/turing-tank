@@ -1,7 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 
+import type { DeckTextExtractor } from '@/server/pitches/domain/deck-text-extractor';
 import type { Pitch } from '@/server/pitches/domain/entities';
-import { DeckMetadataMismatchError, PitchNotFoundError } from '@/server/pitches/domain/errors';
+import {
+    DeckMetadataMismatchError,
+    DeckTextEmptyError,
+    PitchNotFoundError,
+} from '@/server/pitches/domain/errors';
 import type { DraftPitchUpdates } from '@/server/pitches/domain/repositories';
 import type { ObjectStorage } from '@/server/platform/storage';
 
@@ -10,16 +15,12 @@ import { SessionNotFoundError } from '../domain/errors';
 import { assertDraftSession, assertNewDraftSession } from '../domain/lifecycle';
 import type { SessionIntakeUnitOfWork, SessionRepository } from '../domain/repositories';
 
-export interface SessionPitchDraft {
-    pitch: Pitch;
-    session: Session;
-}
-
 /** Coordinates session-owned draft pitch intake over one database transaction. */
 export class SessionIntakeService {
     public constructor(
         private readonly unitOfWork: SessionIntakeUnitOfWork,
         private readonly storage: ObjectStorage,
+        private readonly extractor: DeckTextExtractor,
         private readonly storageProvider = 's3',
         private readonly keyPrefix = 'pitch-assets',
     ) {}
@@ -36,7 +37,7 @@ export class SessionIntakeService {
         userId: string,
         sessionId: string,
         textInput: string,
-    ): Promise<SessionPitchDraft> {
+    ): Promise<{ pitch: Pitch; session: Session; sourceText: string }> {
         return this.unitOfWork.run(userId, async ({ pitches, sessions }) => {
             const session = await this.findSession(sessions, sessionId);
             assertNewDraftSession(session);
@@ -47,7 +48,7 @@ export class SessionIntakeService {
                 throw new SessionNotFoundError();
             }
 
-            return { pitch, session: attachedSession };
+            return { pitch, session: attachedSession, sourceText: textInput };
         });
     }
 
@@ -70,13 +71,14 @@ export class SessionIntakeService {
         originalFilename: string,
         mediaType: string,
         content: Uint8Array,
-    ): Promise<SessionPitchDraft> {
+    ): Promise<{ pitch: Pitch; session: Session; sourceText: string }> {
         const checksum = createHash('sha256').update(content).digest('hex');
         const storageKey = `${this.keyPrefix}/${randomUUID()}`;
         const metadata = await this.storage.putObject(storageKey, content, mediaType, {
             sha256: checksum,
         });
 
+        let draft: { pitch: Pitch; session: Session };
         try {
             if (
                 metadata.byteSize !== BigInt(content.byteLength) ||
@@ -85,7 +87,7 @@ export class SessionIntakeService {
                 throw new DeckMetadataMismatchError();
             }
 
-            return await this.unitOfWork.run(userId, async ({ pitches, sessions }) => {
+            draft = await this.unitOfWork.run(userId, async ({ pitches, sessions }) => {
                 const session = await this.findSession(sessions, sessionId);
                 assertNewDraftSession(session);
                 const pitch = await pitches.create(userId, textInput, null, null, null, {
@@ -109,6 +111,12 @@ export class SessionIntakeService {
             await this.storage.deleteObject(storageKey);
             throw error;
         }
+
+        const extractedText = await this.extractor.extract(content, mediaType);
+        return {
+            ...draft,
+            sourceText: this.combineSourceText(textInput, extractedText),
+        };
     }
 
     /**
@@ -123,7 +131,7 @@ export class SessionIntakeService {
         userId: string,
         sessionId: string,
         updates: DraftPitchUpdates,
-    ): Promise<SessionPitchDraft> {
+    ): Promise<{ pitch: Pitch; session: Session }> {
         return this.unitOfWork.run(userId, async ({ pitches, sessions }) => {
             const session = await this.findSession(sessions, sessionId);
             assertDraftSession(session);
@@ -135,6 +143,38 @@ export class SessionIntakeService {
 
             return { pitch, session };
         });
+    }
+
+    /**
+     * Extracts the current session draft source without persisting the extracted body.
+     *
+     * @param userId Authenticated user identifier.
+     * @param sessionId Intake session identifier.
+     * @returns Founder text and, when present, extracted deck text.
+     * @throws {DeckTextEmptyError} When the draft has no usable source text.
+     */
+    public async extractDraftSource(userId: string, sessionId: string): Promise<string> {
+        const source = await this.unitOfWork.run(userId, async ({ assets, pitches, sessions }) => {
+            const session = await this.findSession(sessions, sessionId);
+            assertDraftSession(session);
+
+            const pitch = await pitches.findById(session.pitchId);
+            if (pitch === undefined) {
+                throw new PitchNotFoundError();
+            }
+
+            const asset =
+                pitch.deckAssetId === null ? undefined : await assets.findById(pitch.deckAssetId);
+            return { asset, textInput: pitch.textInput };
+        });
+
+        if (source.asset === undefined) {
+            return this.combineSourceText(source.textInput, '');
+        }
+
+        const stored = await this.storage.getObject(source.asset.storageKey);
+        const extractedText = await this.extractor.extract(stored.content, source.asset.mediaType);
+        return this.combineSourceText(source.textInput, extractedText);
     }
 
     /**
@@ -152,5 +192,16 @@ export class SessionIntakeService {
         }
 
         return session;
+    }
+
+    private combineSourceText(textInput: string | null, extractedText: string): string {
+        const sourceText = [textInput, extractedText]
+            .filter((text): text is string => text !== null && text.trim().length > 0)
+            .join('\n\n');
+        if (sourceText.length === 0) {
+            throw new DeckTextEmptyError();
+        }
+
+        return sourceText;
     }
 }

@@ -1,4 +1,5 @@
-import type { PitchRepository } from '@/server/pitches/domain/repositories';
+import type { AssetRepository, PitchRepository } from '@/server/pitches/domain/repositories';
+import { KyselyAssetRepository } from '@/server/pitches/persistence/asset-repository';
 import { KyselyPitchRepository } from '@/server/pitches/persistence/pitch-repository';
 import { runInAuthenticatedTransaction } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
@@ -22,18 +23,20 @@ export class KyselySessionIntakeUnitOfWork implements SessionIntakeUnitOfWork {
      * Runs session and pitch intake work atomically.
      *
      * @param userId Authenticated user identifier.
-     * @param operation Session and pitch repository operations to execute atomically.
+     * @param operation Asset, session, and pitch repository operations to execute atomically.
      * @returns The value returned by the operation after commit.
      */
     public async run<Result>(
         userId: string,
         operation: (repositories: {
+            assets: AssetRepository;
             pitches: PitchRepository;
             sessions: SessionRepository;
         }) => Promise<Result>,
     ): Promise<Result> {
         return runInAuthenticatedTransaction(this.database, userId, async (transaction) =>
             operation({
+                assets: new KyselyAssetRepository(transaction),
                 pitches: new KyselyPitchRepository(transaction),
                 sessions: new KyselySessionRepository(transaction),
             }),
