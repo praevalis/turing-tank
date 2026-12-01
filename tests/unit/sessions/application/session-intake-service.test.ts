@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { DeckTextExtractor } from '@/server/pitches/domain/deck-text-extractor';
 import type { Asset, Pitch } from '@/server/pitches/domain/entities';
-import { DeckTextEmptyError } from '@/server/pitches/domain/errors';
+import { DeckTextEmptyError, PitchIncompleteError } from '@/server/pitches/domain/errors';
 import type { AssetRepository, PitchRepository } from '@/server/pitches/domain/repositories';
 import type { ObjectMetadata, ObjectStorage, StoredObject } from '@/server/platform/storage';
 import { SessionIntakeService } from '@/server/sessions/application/session-intake-service';
 import type { Session } from '@/server/sessions/domain/entities';
+import { SessionStateConflictError } from '@/server/sessions/domain/errors';
 import type {
     SessionIntakeUnitOfWork,
     SessionRepository,
@@ -103,17 +104,56 @@ describe('session intake service', () => {
         );
         expect(extractor.extract).toHaveBeenCalledOnce();
     });
+
+    it('submits a complete draft and moves its session to review', async () => {
+        const service = createService({
+            attached: true,
+            extractor: createExtractor('ignored'),
+            ready: true,
+        });
+
+        const result = await service.submitDraft('user-id', 'session-id');
+
+        expect(result.pitch.status).toBe('draft');
+        expect(result.session.status).toBe('review');
+    });
+
+    it('rejects draft submission when required fundraising fields are missing', async () => {
+        const service = createService({ attached: true, extractor: createExtractor('ignored') });
+
+        await expect(service.submitDraft('user-id', 'session-id')).rejects.toBeInstanceOf(
+            PitchIncompleteError,
+        );
+    });
+
+    it('rejects draft submission when the session has no attached pitch', async () => {
+        const service = createService({ extractor: createExtractor('ignored') });
+
+        await expect(service.submitDraft('user-id', 'session-id')).rejects.toBeInstanceOf(
+            SessionStateConflictError,
+        );
+    });
 });
 
 function createService(options: {
     attached?: boolean;
     events?: string[];
     extractor: DeckTextExtractor;
+    ready?: boolean;
     storage?: MemoryObjectStorage;
 }): SessionIntakeService {
-    const pitch = createPitch();
+    const pitch = createPitch(
+        options.ready === true
+            ? {
+                  fundraisingAmount: '100000',
+                  fundraisingCurrency: 'USD',
+                  fundraisingUse: 'Hiring',
+              }
+            : {},
+    );
     const session = createSession();
     const attachedSession = createSession({ pitchId: pitch.id });
+    const reviewSession = createSession({ pitchId: pitch.id, status: 'review' });
     const asset = createAsset();
     const storage = options.storage ?? new MemoryObjectStorage();
     if (options.attached === true) {
@@ -131,7 +171,7 @@ function createService(options: {
     const sessions: SessionRepository = {
         activate: vi.fn(async () => attachedSession),
         attachDraftPitch: vi.fn(async () => attachedSession),
-        beginReview: vi.fn(async () => attachedSession),
+        beginReview: vi.fn(async () => reviewSession),
         create: vi.fn(async () => session),
         findById: vi.fn(async () => (options.attached === true ? attachedSession : session)),
     };
@@ -196,7 +236,7 @@ function createSession(overrides: Partial<Session> = {}): Session {
     };
 }
 
-function createPitch(): Pitch {
+function createPitch(overrides: Partial<Pitch> = {}): Pitch {
     const now = new Date('2026-01-01T00:00:00.000Z');
     return {
         createdAt: now,
@@ -211,6 +251,7 @@ function createPitch(): Pitch {
         updatedAt: now,
         userId: 'user-id',
         valuationTerms: null,
+        ...overrides,
     };
 }
 

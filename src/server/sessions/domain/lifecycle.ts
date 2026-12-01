@@ -29,6 +29,20 @@ export function assertDraftSession(
 }
 
 /**
+ * Ensures a session can submit its attached pitch for founder review.
+ *
+ * @param session Session to validate.
+ * @throws {SessionStateConflictError} When the session is not in intake or review with a pitch.
+ */
+export function assertSessionCanSubmit(
+    session: Session,
+): asserts session is Session & { pitchId: string } {
+    if ((session.status !== 'intake' && session.status !== 'review') || session.pitchId === null) {
+        throw new SessionStateConflictError();
+    }
+}
+
+/**
  * Checks whether a session can move to a requested state.
  *
  * @param current Current session state.

@@ -31,7 +31,7 @@ A work package is a major chunk of effort. A slice is a small, independently rev
 
 - [x] WP3.1 Establish pitch, asset, and claim domain records, PostgreSQL persistence, ownership enforcement, and repository integration tests.
 - [x] WP3.2 Establish the private deck-asset boundary and transient extraction operation, including storage metadata/checksum validation and failure states without persisting the extracted deck body.
-- [ ] WP3.3 Build the session-led intake backend for short-pitch or deck input, required fundraising amount/use, optional terms, transient source text, and the handoff from founder-confirmed intake to questioning.
+- [x] WP3.3 Build the session-led intake backend for short-pitch or deck input, required fundraising amount/use, optional terms, transient source text, and the handoff from founder-confirmed intake to questioning.
 - [ ] WP3.4 Build the LLM-backed claims proposal and founder-review API, persisting meaningful claims rather than extracted deck text, keeping claims separate from evidence, and leaving research verification to WP4.
 - [ ] WP3.5 Build the session-led pitch intake, deck review, extraction correction, and founder-confirmation frontend against the completed backend contracts.
 - [ ] WP3.6 Build the in-session claim proposal review and founder-approval frontend against the completed claims and session contracts.

@@ -7,12 +7,17 @@ import {
     DeckTextEmptyError,
     PitchNotFoundError,
 } from '@/server/pitches/domain/errors';
+import { assertPitchReadyForVerification } from '@/server/pitches/domain/lifecycle';
 import type { DraftPitchUpdates } from '@/server/pitches/domain/repositories';
 import type { ObjectStorage } from '@/server/platform/storage';
 
 import type { Session } from '../domain/entities';
 import { SessionNotFoundError } from '../domain/errors';
-import { assertDraftSession, assertNewDraftSession } from '../domain/lifecycle';
+import {
+    assertDraftSession,
+    assertNewDraftSession,
+    assertSessionCanSubmit,
+} from '../domain/lifecycle';
 import type { SessionIntakeUnitOfWork, SessionRepository } from '../domain/repositories';
 
 /** Coordinates session-owned draft pitch intake over one database transaction. */
@@ -142,6 +147,39 @@ export class SessionIntakeService {
             }
 
             return { pitch, session };
+        });
+    }
+
+    /**
+     * Submits a complete draft pitch for founder review.
+     *
+     * @param userId Authenticated user identifier.
+     * @param sessionId Intake session identifier.
+     * @returns The pitch and session in review state.
+     * @throws {SessionStateConflictError} When the session cannot submit its pitch.
+     * @throws {PitchIncompleteError} When required pitch input is missing.
+     * @throws {PitchNotFoundError} When the attached pitch is not visible.
+     */
+    public submitDraft(
+        userId: string,
+        sessionId: string,
+    ): Promise<{ pitch: Pitch; session: Session }> {
+        return this.unitOfWork.run(userId, async ({ pitches, sessions }) => {
+            const session = await this.findSession(sessions, sessionId);
+            assertSessionCanSubmit(session);
+
+            const pitch = await pitches.findById(session.pitchId);
+            if (pitch === undefined) {
+                throw new PitchNotFoundError();
+            }
+
+            assertPitchReadyForVerification(pitch);
+            const reviewSession = await sessions.beginReview(sessionId);
+            if (reviewSession === undefined) {
+                throw new SessionNotFoundError();
+            }
+
+            return { pitch, session: reviewSession };
         });
     }
 
