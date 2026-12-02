@@ -9,7 +9,7 @@ import {
 import { logger } from '@/server/platform/logging';
 import { getRequestContext } from '@/server/platform/request-context';
 
-type HttpStatus = 400 | 401 | 403 | 404 | 409 | 422 | 500;
+type HttpStatus = 400 | 401 | 403 | 404 | 409 | 422 | 500 | 503;
 
 const statusByErrorKind: Readonly<Record<TuringErrorKind, HttpStatus>> = {
     internal_failure: 500,
@@ -19,6 +19,7 @@ const statusByErrorKind: Readonly<Record<TuringErrorKind, HttpStatus>> = {
     state_conflict: 409,
     unauthenticated: 401,
     unauthorized: 403,
+    temporarily_unavailable: 503,
 };
 
 export interface ErrorResponse {

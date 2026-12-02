@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createErrorResponse } from '@/app/api/error-response';
 import { runApiRequest } from '@/app/api/request-context';
 import { InvalidInputError, MalformedRequestError } from '@/server/platform/errors';
+import { ModelUnavailableError } from '@/server/platform/llm/errors';
 import { logger } from '@/server/platform/logging';
 
 vi.mock('@/server/platform/logging', () => ({
@@ -12,6 +13,28 @@ vi.mock('@/server/platform/logging', () => ({
 }));
 
 describe('API error responses', () => {
+    it('returns a recoverable service-unavailable response without internal model attempts', async () => {
+        const response = createErrorResponse(
+            new ModelUnavailableError([
+                {
+                    clientId: 'private-client',
+                    provider: 'groq',
+                    model: 'example',
+                    durationMs: 10,
+                    outcome: 'rate_limited',
+                },
+            ]),
+        );
+
+        expect(response.status).toBe(503);
+        await expect(response.json()).resolves.toEqual({
+            error: {
+                code: 'model_unavailable',
+                message: 'Model generation is temporarily unavailable. Please retry.',
+            },
+        });
+    });
+
     it('uses the request identifier from the request context', async () => {
         const request = new Request('http://localhost/api/example', {
             headers: { 'x-request-id': 'request-42' },

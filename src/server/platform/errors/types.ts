@@ -5,6 +5,7 @@ export type TuringErrorKind =
     | 'state_conflict'
     | 'unauthenticated'
     | 'unauthorized'
+    | 'temporarily_unavailable'
     | 'internal_failure';
 
 export interface TuringErrorOptions extends ErrorOptions {
