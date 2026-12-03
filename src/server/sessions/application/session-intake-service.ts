@@ -1,11 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto';
 
+import type { ClaimRecognizer } from '@/server/pitches/domain/claim-recognizer';
 import type { DeckTextExtractor } from '@/server/pitches/domain/deck-text-extractor';
-import type { Pitch } from '@/server/pitches/domain/entities';
+import type { Asset, Pitch } from '@/server/pitches/domain/entities';
 import {
+    ClaimsNotRecognizedError,
     DeckMetadataMismatchError,
     DeckTextEmptyError,
     PitchNotFoundError,
+    PitchStateConflictError,
 } from '@/server/pitches/domain/errors';
 import { assertPitchReadyForVerification } from '@/server/pitches/domain/lifecycle';
 import type { DraftPitchUpdates } from '@/server/pitches/domain/repositories';
@@ -26,6 +29,7 @@ export class SessionIntakeService {
         private readonly unitOfWork: SessionIntakeUnitOfWork,
         private readonly storage: ObjectStorage,
         private readonly extractor: DeckTextExtractor,
+        private readonly claimRecognizer: ClaimRecognizer,
         private readonly storageProvider = 's3',
         private readonly keyPrefix = 'pitch-assets',
     ) {}
@@ -159,28 +163,159 @@ export class SessionIntakeService {
      * @throws {SessionStateConflictError} When the session cannot submit its pitch.
      * @throws {PitchIncompleteError} When required pitch input is missing.
      * @throws {PitchNotFoundError} When the attached pitch is not visible.
+     * @throws {ClaimsNotRecognizedError} When no meaningful claims are returned.
      */
     public submitDraft(
         userId: string,
         sessionId: string,
     ): Promise<{ pitch: Pitch; session: Session }> {
-        return this.unitOfWork.run(userId, async ({ pitches, sessions }) => {
+        return this.recognizeClaimsAndPersist(userId, sessionId);
+    }
+
+    /**
+     * Confirms the current claims and atomically verifies the pitch and activates its session.
+     *
+     * @param userId Authenticated user identifier.
+     * @param sessionId Review session identifier.
+     * @returns The verified pitch and active session.
+     * @throws {PitchStateConflictError} When the session is not in review or has no pitch.
+     * @throws {PitchNotFoundError} When the attached pitch is not visible.
+     * @throws {SessionNotFoundError} When the session cannot be activated.
+     */
+    public approveClaims(
+        userId: string,
+        sessionId: string,
+    ): Promise<{ pitch: Pitch; session: Session }> {
+        return this.unitOfWork.run(userId, async ({ claims, pitches, sessions }) => {
             const session = await this.findSession(sessions, sessionId);
-            assertSessionCanSubmit(session);
+            if (session.status === 'active' && session.pitchId !== null) {
+                const pitch = await pitches.findById(session.pitchId);
+                if (pitch === undefined) {
+                    throw new PitchNotFoundError();
+                }
+
+                return { pitch, session };
+            }
+            if (session.status !== 'review' || session.pitchId === null) {
+                throw new PitchStateConflictError();
+            }
 
             const pitch = await pitches.findById(session.pitchId);
             if (pitch === undefined) {
                 throw new PitchNotFoundError();
             }
 
-            assertPitchReadyForVerification(pitch);
+            await claims.confirmCurrent(pitch.id);
+            const verifiedPitch = await pitches.verify(pitch.id);
+            if (verifiedPitch === undefined) {
+                throw new PitchNotFoundError();
+            }
+
+            const activeSession = await sessions.activate(sessionId, pitch.id);
+            if (activeSession === undefined) {
+                throw new SessionNotFoundError();
+            }
+
+            return { pitch: verifiedPitch, session: activeSession };
+        });
+    }
+
+    /**
+     * Generates claims outside a transaction and commits them only if the draft is unchanged.
+     *
+     * @param userId Authenticated user identifier.
+     * @param sessionId Intake session identifier.
+     * @returns The pitch and session in review state.
+     * @throws {PitchStateConflictError} When the draft changes during generation.
+     * @throws {PitchIncompleteError} When required pitch input is missing.
+     * @throws {PitchNotFoundError} When the attached pitch is not visible.
+     * @throws {ClaimsNotRecognizedError} When no meaningful claims are returned.
+     */
+    private async recognizeClaimsAndPersist(
+        userId: string,
+        sessionId: string,
+    ): Promise<{ pitch: Pitch; session: Session }> {
+        const snapshot = await this.unitOfWork.run(
+            userId,
+            async ({ assets, pitches, sessions }) => {
+                const session = await this.findSession(sessions, sessionId);
+                assertSessionCanSubmit(session);
+
+                const pitch = await pitches.findById(session.pitchId);
+                if (pitch === undefined) {
+                    throw new PitchNotFoundError();
+                }
+
+                if (session.status === 'review') {
+                    return { pitch, session, status: 'review' as const };
+                }
+
+                assertPitchReadyForVerification(pitch);
+                const asset =
+                    pitch.deckAssetId === null
+                        ? undefined
+                        : await assets.findById(pitch.deckAssetId);
+
+                return { asset, pitch, session, status: 'intake' as const };
+            },
+        );
+
+        if (snapshot.status === 'review') {
+            return snapshot;
+        }
+
+        const source = await this.resolveSource(snapshot.pitch, snapshot.asset);
+        const recognizedClaims = await this.claimRecognizer.recognize(source);
+        if (recognizedClaims.length === 0) {
+            throw new ClaimsNotRecognizedError();
+        }
+
+        return this.unitOfWork.run(userId, async ({ claims, pitches, sessions }) => {
+            const currentSession = await this.findSession(sessions, sessionId);
+            assertSessionCanSubmit(currentSession);
+            if (currentSession.status === 'review') {
+                const currentPitch = await pitches.findById(currentSession.pitchId);
+                if (currentPitch === undefined) {
+                    throw new PitchNotFoundError();
+                }
+
+                return { pitch: currentPitch, session: currentSession };
+            }
+
+            const currentPitch = await pitches.findById(currentSession.pitchId);
+            if (currentPitch === undefined) {
+                throw new PitchNotFoundError();
+            }
+            if (currentPitch.updatedAt.getTime() !== snapshot.pitch.updatedAt.getTime()) {
+                throw new PitchStateConflictError();
+            }
+
+            await claims.createMany(currentPitch.id, recognizedClaims);
             const reviewSession = await sessions.beginReview(sessionId);
             if (reviewSession === undefined) {
                 throw new SessionNotFoundError();
             }
 
-            return { pitch, session: reviewSession };
+            return { pitch: currentPitch, session: reviewSession };
         });
+    }
+
+    /**
+     * Reconstructs the transient source used by claim recognition.
+     *
+     * @param pitch Draft pitch containing founder text and deck metadata.
+     * @param asset Stored deck metadata, when the pitch has a deck.
+     * @returns Combined founder and extracted deck text.
+     * @throws {DeckTextEmptyError} When the pitch has no usable source text.
+     */
+    private async resolveSource(pitch: Pitch, asset: Asset | undefined): Promise<string> {
+        if (asset === undefined) {
+            return this.combineSourceText(pitch.textInput, '');
+        }
+
+        const stored = await this.storage.getObject(asset.storageKey);
+        const extractedText = await this.extractor.extract(stored.content, asset.mediaType);
+        return this.combineSourceText(pitch.textInput, extractedText);
     }
 
     /**

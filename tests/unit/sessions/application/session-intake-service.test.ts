@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DeckTextExtractor } from '@/server/pitches/domain/deck-text-extractor';
 import type { Asset, Pitch } from '@/server/pitches/domain/entities';
 import { DeckTextEmptyError, PitchIncompleteError } from '@/server/pitches/domain/errors';
-import type { AssetRepository, PitchRepository } from '@/server/pitches/domain/repositories';
+import type {
+    AssetRepository,
+    ClaimRepository,
+    PitchRepository,
+} from '@/server/pitches/domain/repositories';
 import type { ObjectMetadata, ObjectStorage, StoredObject } from '@/server/platform/storage';
 import { SessionIntakeService } from '@/server/sessions/application/session-intake-service';
 import type { Session } from '@/server/sessions/domain/entities';
@@ -184,11 +188,23 @@ function createService(options: {
             _userId: string,
             operation: (repositories: {
                 assets: AssetRepository;
+                claims: ClaimRepository;
                 pitches: PitchRepository;
                 sessions: SessionRepository;
             }) => Promise<Result>,
         ): Promise<Result> => {
-            const result = await operation({ assets, pitches, sessions });
+            const claims: ClaimRepository = {
+                confirmCurrent: vi.fn(async () => []),
+                createMany: vi.fn(async () => 1),
+                createSuccessor: vi.fn(async () => {
+                    throw new Error('Not implemented in this fixture.');
+                }),
+                listByPitchId: vi.fn(async () => []),
+                reject: vi.fn(async () => {
+                    throw new Error('Not implemented in this fixture.');
+                }),
+            };
+            const result = await operation({ assets, claims, pitches, sessions });
             events.push('transaction');
             return result;
         },
@@ -201,7 +217,14 @@ function createService(options: {
         return extract(content, mediaType);
     });
 
-    return new SessionIntakeService(unitOfWork, storage, extractor);
+    return new SessionIntakeService(unitOfWork, storage, extractor, {
+        recognize: vi.fn(async () => [
+            {
+                claimKind: 'customer' as const,
+                claimText: 'Independent clinics lose revenue to missed appointments.',
+            },
+        ]),
+    });
 }
 
 function createExtractor(text: string): DeckTextExtractor {

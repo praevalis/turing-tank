@@ -74,3 +74,43 @@ export class PitchNotFoundError extends TuringError {
         });
     }
 }
+
+export class ClaimNotFoundError extends TuringError {
+    public constructor() {
+        super('claim_not_found', 'The claim could not be found.', {
+            kind: 'missing_resource',
+        });
+    }
+}
+
+export class ClaimStateConflictError extends TuringError {
+    public constructor() {
+        super('claim_state_conflict', 'The claim cannot change in its current state.', {
+            kind: 'state_conflict',
+        });
+    }
+}
+
+export class ClaimTextEmptyError extends TuringError {
+    public constructor() {
+        super('claim_text_empty', 'The claim text cannot be empty.', {
+            kind: 'invalid_input',
+        });
+    }
+}
+
+export class NoAcceptedClaimsError extends TuringError {
+    public constructor() {
+        super('no_accepted_claims', 'At least one claim must be accepted before continuing.', {
+            kind: 'state_conflict',
+        });
+    }
+}
+
+export class ClaimsNotRecognizedError extends TuringError {
+    public constructor() {
+        super('claims_not_recognized', 'No meaningful claims could be identified from the pitch.', {
+            kind: 'state_conflict',
+        });
+    }
+}

@@ -41,6 +41,7 @@ export interface ClaimsTable {
     claim_text: string;
     claim_kind: ClaimKind;
     confirmation_status: ClaimConfirmationStatus;
+    superseded_by_claim_id: string | null;
     created_at: Generated<Date>;
     updated_at: Generated<Date>;
 }

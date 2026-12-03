@@ -1,5 +1,8 @@
-import type { AssetRepository } from '@/server/pitches/domain/repositories';
-import type { PitchRepository } from '@/server/pitches/domain/repositories';
+import type {
+    AssetRepository,
+    ClaimRepository,
+    PitchRepository,
+} from '@/server/pitches/domain/repositories';
 
 import type { Session } from './entities';
 
@@ -73,6 +76,7 @@ export interface SessionIntakeUnitOfWork {
         userId: string,
         operation: (repositories: {
             assets: AssetRepository;
+            claims: ClaimRepository;
             pitches: PitchRepository;
             sessions: SessionRepository;
         }) => Promise<Result>,

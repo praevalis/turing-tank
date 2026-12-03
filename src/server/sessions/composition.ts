@@ -1,6 +1,8 @@
 import { PdfDeckTextExtractor } from '@/server/pitches/extraction/pdf-deck-text-extractor';
+import { LlmClaimRecognizer } from '@/server/pitches/recognition/llm-claim-recognizer';
 import { getServerConfig } from '@/server/platform/config';
 import { createDatabaseClient } from '@/server/platform/database';
+import { getModelGateway } from '@/server/platform/llm';
 import { createObjectStorageApplication } from '@/server/platform/storage';
 
 import { SessionIntakeService } from './application/session-intake-service';
@@ -44,6 +46,7 @@ export function createSessionIntakeApplication(databaseUrl?: string): SessionInt
             new KyselySessionIntakeUnitOfWork(database),
             objectStorage.storage,
             new PdfDeckTextExtractor(),
+            new LlmClaimRecognizer(getModelGateway()),
         ),
     };
 }

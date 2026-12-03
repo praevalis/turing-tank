@@ -1,5 +1,10 @@
-import type { AssetRepository, PitchRepository } from '@/server/pitches/domain/repositories';
+import type {
+    AssetRepository,
+    ClaimRepository,
+    PitchRepository,
+} from '@/server/pitches/domain/repositories';
 import { KyselyAssetRepository } from '@/server/pitches/persistence/asset-repository';
+import { KyselyClaimRepository } from '@/server/pitches/persistence/claim-repository';
 import { KyselyPitchRepository } from '@/server/pitches/persistence/pitch-repository';
 import { runInAuthenticatedTransaction } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
@@ -30,6 +35,7 @@ export class KyselySessionIntakeUnitOfWork implements SessionIntakeUnitOfWork {
         userId: string,
         operation: (repositories: {
             assets: AssetRepository;
+            claims: ClaimRepository;
             pitches: PitchRepository;
             sessions: SessionRepository;
         }) => Promise<Result>,
@@ -37,6 +43,7 @@ export class KyselySessionIntakeUnitOfWork implements SessionIntakeUnitOfWork {
         return runInAuthenticatedTransaction(this.database, userId, async (transaction) =>
             operation({
                 assets: new KyselyAssetRepository(transaction),
+                claims: new KyselyClaimRepository(transaction),
                 pitches: new KyselyPitchRepository(transaction),
                 sessions: new KyselySessionRepository(transaction),
             }),

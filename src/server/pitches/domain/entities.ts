@@ -34,6 +34,7 @@ export interface Claim {
     claimText: string;
     claimKind: ClaimKind;
     confirmationStatus: ClaimConfirmationStatus;
+    supersededByClaimId: string | null;
     createdAt: Date;
     updatedAt: Date;
 }

@@ -11,7 +11,9 @@ ALTER TABLE turing_app.sessions
     );
 
 ALTER TABLE turing_app.claims
-    DROP CONSTRAINT claims_verification_status_values,
+    DROP CONSTRAINT claims_verification_status_values;
+
+ALTER TABLE turing_app.claims
     RENAME COLUMN verification_status TO confirmation_status;
 
 ALTER TABLE turing_app.claims

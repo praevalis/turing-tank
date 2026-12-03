@@ -1,7 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import type { Asset, Claim, Pitch } from '@/server/pitches/domain/entities';
-import { DeckMetadataMismatchError, PitchNotFoundError } from '@/server/pitches/domain/errors';
+import {
+    ClaimStateConflictError,
+    ClaimTextEmptyError,
+    DeckMetadataMismatchError,
+    PitchNotFoundError,
+} from '@/server/pitches/domain/errors';
 import type { DraftPitchUpdates, PitchUnitOfWork } from '@/server/pitches/domain/repositories';
 import type { ObjectStorage } from '@/server/platform/storage';
 
@@ -193,6 +198,65 @@ export class PitchIntakeService {
             }
 
             return claims.listByPitchId(pitch.id);
+        });
+    }
+
+    /**
+     * Creates a corrected claim successor while preserving the original claim history.
+     *
+     * @param userId Authenticated user identifier.
+     * @param pitchId Pitch identifier.
+     * @param claimId Pending claim being corrected.
+     * @param claimText Corrected claim text.
+     * @returns The new pending successor claim.
+     * @throws {ClaimTextEmptyError} When the corrected claim text is empty.
+     * @throws {ClaimStateConflictError} When the pitch state is invalid.
+     * @throws {PitchNotFoundError} When the pitch is not visible.
+     */
+    public async correctClaim(
+        userId: string,
+        pitchId: string,
+        claimId: string,
+        claimText: string,
+    ): Promise<Claim> {
+        if (claimText.trim().length === 0) {
+            throw new ClaimTextEmptyError();
+        }
+
+        return this.unitOfWork.run(userId, async ({ claims, pitches }) => {
+            const pitch = await pitches.findById(pitchId);
+            if (pitch === undefined) {
+                throw new PitchNotFoundError();
+            }
+            if (pitch.status !== 'draft') {
+                throw new ClaimStateConflictError();
+            }
+
+            return claims.createSuccessor(pitch.id, claimId, claimText.trim());
+        });
+    }
+
+    /**
+     * Rejects a pending claim without creating a successor.
+     *
+     * @param userId Authenticated user identifier.
+     * @param pitchId Pitch identifier.
+     * @param claimId Pending claim being rejected.
+     * @returns The rejected claim.
+     * @throws {ClaimStateConflictError} When the claim or pitch cannot be changed.
+     * @throws {PitchNotFoundError} When the pitch is not visible.
+     */
+    public rejectClaim(userId: string, pitchId: string, claimId: string): Promise<Claim> {
+        return this.unitOfWork.run(userId, async ({ claims, pitches }) => {
+            const pitch = await pitches.findById(pitchId);
+            if (pitch === undefined) {
+                throw new PitchNotFoundError();
+            }
+            if (pitch.status !== 'draft') {
+                throw new ClaimStateConflictError();
+            }
+
+            return claims.reject(pitch.id, claimId);
         });
     }
 

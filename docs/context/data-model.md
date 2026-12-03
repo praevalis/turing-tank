@@ -64,6 +64,7 @@ erDiagram
     CLAIM {
         uuid id PK
         uuid pitch_id FK
+        uuid superseded_by_claim_id FK
         text claim_text
         text claim_kind
         text confirmation_status
@@ -73,6 +74,7 @@ erDiagram
     USER ||--o{ PITCH : owns
     PITCH o|--|| ASSET : uses_as_deck
     PITCH ||--o{ CLAIM : states
+    CLAIM ||--o| CLAIM : supersedes
 
     SESSION {
         uuid id PK
@@ -265,7 +267,7 @@ A pitch starts as a `draft` while the system proposes claims from transient sour
 
 `Asset` represents a file stored outside the database. It keeps the object-storage location and file metadata needed to retrieve and validate the file. It does not store the file contents or a permanent access URL. The pitch owns the asset relationship, so the asset does not repeat `user_id`.
 
-`Claim` represents a meaningful assertion proposed from the pitch's transient source text and reviewed as part of intake confirmation. Claims belong to the pitch and give research a focused subject. The intake workflow recognizes and persists claims as a batch; claims are not created through a standalone API operation. `confirmation_status` records whether the proposal is pending, confirmed, or rejected by the founder. Evidence is represented through the `evidence_claims` relationship rather than a duplicate claim-level evidence flag. The extracted source body is not stored as a second durable record.
+`Claim` represents a meaningful assertion proposed from the pitch's transient source text and reviewed as part of intake confirmation. Claims belong to the pitch and give research a focused subject. The intake workflow recognizes and persists original claims as a batch; arbitrary standalone claim creation is not supported. `confirmation_status` records whether the proposal is pending, confirmed, or rejected by the founder. A correction creates a new claim and sets the old claim's `superseded_by_claim_id`; the old claim is also rejected, preserving the review history while making the successor current. An explicit rejection leaves that field null. A supersession must remain within the same pitch and cannot branch. Evidence is represented through the `evidence_claims` relationship rather than a duplicate claim-level evidence flag. The extracted source body is not stored as a second durable record.
 
 ## Sessions and Investors
 

@@ -120,6 +120,37 @@ export interface ClaimRepository {
      * @returns Claims ordered from oldest to newest.
      */
     listByPitchId(pitchId: string): Promise<ReadonlyArray<Claim>>;
+
+    /**
+     * Creates a corrected successor and closes its pending predecessor atomically.
+     *
+     * @param pitchId Pitch identifier.
+     * @param predecessorId Pending claim being corrected.
+     * @param claimText Corrected claim text.
+     * @returns The new pending successor claim.
+     * @throws {ClaimNotFoundError} When the predecessor is not visible.
+     * @throws {ClaimStateConflictError} When the predecessor is no longer current.
+     */
+    createSuccessor(pitchId: string, predecessorId: string, claimText: string): Promise<Claim>;
+
+    /**
+     * Rejects a current pending claim without creating a successor.
+     *
+     * @param pitchId Pitch identifier.
+     * @param claimId Pending claim being rejected.
+     * @returns The rejected claim.
+     * @throws {ClaimStateConflictError} When the claim is no longer current.
+     */
+    reject(pitchId: string, claimId: string): Promise<Claim>;
+
+    /**
+     * Confirms current claims and returns the resulting claim history.
+     *
+     * @param pitchId Pitch identifier.
+     * @returns The claim history after current claims are confirmed.
+     * @throws {NoAcceptedClaimsError} When the pitch has no current accepted claims.
+     */
+    confirmCurrent(pitchId: string): Promise<ReadonlyArray<Claim>>;
 }
 
 export interface PitchRepositorySet {

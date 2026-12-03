@@ -91,6 +91,67 @@ describe('pitch repositories integration', () => {
         });
     });
 
+    it('preserves correction history and distinguishes explicit rejection', async () => {
+        const owner = await createUser('claim-review');
+        const context = getContext();
+
+        const result = await context.pitchesUnitOfWork.run(
+            owner.id,
+            async ({ claims, pitches }) => {
+                const pitch = await pitches.create(
+                    owner.id,
+                    'A focused founder pitch.',
+                    '100000',
+                    'USD',
+                    'Hiring',
+                );
+                await claims.createMany(pitch.id, [
+                    { claimKind: 'customer', claimText: 'Clinics use the product.' },
+                    { claimKind: 'traction', claimText: 'Retention is improving.' },
+                ]);
+                const initialClaims = await claims.listByPitchId(pitch.id);
+                const predecessor = initialClaims[0];
+                const explicitRejection = initialClaims[1];
+                if (predecessor === undefined || explicitRejection === undefined) {
+                    throw new Error('The claim fixtures were not persisted.');
+                }
+
+                const successor = await claims.createSuccessor(
+                    pitch.id,
+                    predecessor.id,
+                    'Independent clinics use the product weekly.',
+                );
+                await claims.reject(pitch.id, explicitRejection.id);
+                const confirmed = await claims.confirmCurrent(pitch.id);
+
+                return {
+                    claims: await claims.listByPitchId(pitch.id),
+                    confirmed,
+                    predecessor,
+                    successor,
+                    explicitRejection,
+                };
+            },
+        );
+
+        const oldClaim = result.claims.find((claim) => claim.id === result.predecessor.id);
+        const rejectedClaim = result.claims.find(
+            (claim) => claim.id === result.explicitRejection.id,
+        );
+        expect(oldClaim).toMatchObject({
+            confirmationStatus: 'rejected',
+            supersededByClaimId: result.successor.id,
+        });
+        expect(rejectedClaim).toMatchObject({
+            confirmationStatus: 'rejected',
+            supersededByClaimId: null,
+        });
+        expect(result.confirmed.find((claim) => claim.id === result.successor.id)).toMatchObject({
+            confirmationStatus: 'confirmed',
+            supersededByClaimId: null,
+        });
+    });
+
     it('persists deck metadata, supports draft review, and protects pitch descendants by owner', async () => {
         const owner = await createUser('deck-owner');
         const otherUser = await createUser('other-owner');

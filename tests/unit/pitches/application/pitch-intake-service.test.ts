@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PitchIntakeService } from '@/server/pitches/application/pitch-intake-service';
 import type { Claim, Pitch } from '@/server/pitches/domain/entities';
-import { DeckMetadataMismatchError } from '@/server/pitches/domain/errors';
+import { ClaimTextEmptyError, DeckMetadataMismatchError } from '@/server/pitches/domain/errors';
 import type {
     AssetRepository,
     ClaimRepository,
@@ -70,6 +70,52 @@ describe('pitch intake service', () => {
         await expect(service.listClaims('user-id', 'pitch-id')).resolves.toEqual([claim]);
         expect(claims.listByPitchId).toHaveBeenCalledWith('pitch-id');
     });
+
+    it('creates a successor for a founder correction', async () => {
+        storage = new MemoryObjectStorage();
+        const pitch = createPitch();
+        const claim = createClaim();
+        const pitches = createPitchRepository(pitch);
+        const claims = createClaimRepository(claim);
+        const service = new PitchIntakeService(createPitchUnitOfWork(pitches, claims), storage);
+
+        await expect(
+            service.correctClaim('user-id', 'pitch-id', 'claim-id', 'A corrected assertion.'),
+        ).resolves.toEqual(claim);
+        expect(claims.createSuccessor).toHaveBeenCalledWith(
+            'pitch-id',
+            'claim-id',
+            'A corrected assertion.',
+        );
+    });
+
+    it('rejects a founder claim without creating a successor', async () => {
+        storage = new MemoryObjectStorage();
+        const pitch = createPitch();
+        const claim = createClaim();
+        const pitches = createPitchRepository(pitch);
+        const claims = createClaimRepository(claim);
+        const service = new PitchIntakeService(createPitchUnitOfWork(pitches, claims), storage);
+
+        await expect(service.rejectClaim('user-id', 'pitch-id', 'claim-id')).resolves.toEqual(
+            claim,
+        );
+        expect(claims.reject).toHaveBeenCalledWith('pitch-id', 'claim-id');
+    });
+
+    it('rejects an empty correction as invalid input', async () => {
+        storage = new MemoryObjectStorage();
+        const pitch = createPitch();
+        const claim = createClaim();
+        const pitches = createPitchRepository(pitch);
+        const claims = createClaimRepository(claim);
+        const service = new PitchIntakeService(createPitchUnitOfWork(pitches, claims), storage);
+
+        await expect(
+            service.correctClaim('user-id', 'pitch-id', 'claim-id', '   '),
+        ).rejects.toBeInstanceOf(ClaimTextEmptyError);
+        expect(claims.createSuccessor).not.toHaveBeenCalled();
+    });
 });
 
 function createPitch(): Pitch {
@@ -99,6 +145,7 @@ function createClaim(): Claim {
         id: 'claim-id',
         pitchId: 'pitch-id',
         confirmationStatus: 'pending',
+        supersededByClaimId: null,
         updatedAt: now,
     };
 }
@@ -116,16 +163,26 @@ function createPitchRepository(pitch: Pitch): PitchRepository {
 
 function createClaimRepository(claim: Claim): ClaimRepository {
     return {
+        confirmCurrent: vi.fn(async () => [claim]),
         createMany: vi.fn(async () => 1),
+        createSuccessor: vi.fn(async () => claim),
         listByPitchId: vi.fn(async () => [claim]),
+        reject: vi.fn(async () => claim),
     };
 }
 
 function createPitchUnitOfWork(
     pitches: PitchRepository,
     claims: ClaimRepository = {
+        confirmCurrent: async () => [],
         createMany: async () => 0,
+        createSuccessor: async () => {
+            throw new Error('Not implemented in this fixture.');
+        },
         listByPitchId: async () => [],
+        reject: async () => {
+            throw new Error('Not implemented in this fixture.');
+        },
     },
 ): PitchUnitOfWork {
     const assets: AssetRepository = {

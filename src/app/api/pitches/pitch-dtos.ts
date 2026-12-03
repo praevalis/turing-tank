@@ -66,14 +66,14 @@ export interface PitchResponse {
 }
 
 export interface AssetResponse {
+    id: string;
     byteSize: string;
     checksum: string;
-    createdAt: string;
-    id: string;
     mediaType: string;
     originalFilename: string;
-    updatedAt: string;
     uploadStatus: Asset['uploadStatus'];
+    createdAt: string;
+    updatedAt: string;
 }
 
 /**
