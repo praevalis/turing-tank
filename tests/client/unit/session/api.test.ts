@@ -1,0 +1,130 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createDeckPitch, getSessionPitch } from '@/features/session/api';
+import { ApiClientError } from '@/lib/api-client';
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
+
+describe('session browser API', () => {
+    it('decodes a resumable session pitch projection', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                async () =>
+                    new Response(
+                        JSON.stringify({
+                            data: {
+                                pitch: {
+                                    asset: {
+                                        byteSize: '2048',
+                                        checksum: 'checksum',
+                                        createdAt: '2026-01-01T00:00:00.000Z',
+                                        id: 'asset-id',
+                                        mediaType: 'application/pdf',
+                                        originalFilename: 'pitch.pdf',
+                                        updatedAt: '2026-01-01T00:00:00.000Z',
+                                        uploadStatus: 'ready',
+                                    },
+                                    createdAt: '2026-01-01T00:00:00.000Z',
+                                    deckAssetId: 'asset-id',
+                                    equityPercentage: null,
+                                    fundraisingAmount: null,
+                                    fundraisingCurrency: null,
+                                    fundraisingUse: null,
+                                    id: 'pitch-id',
+                                    status: 'draft',
+                                    textInput: null,
+                                    updatedAt: '2026-01-01T00:00:00.000Z',
+                                    valuationTerms: null,
+                                },
+                                session: {
+                                    activeDurationMs: '0',
+                                    completedAt: null,
+                                    createdAt: '2026-01-01T00:00:00.000Z',
+                                    id: 'session-id',
+                                    pitchId: 'pitch-id',
+                                    startedAt: null,
+                                    status: 'intake',
+                                    updatedAt: '2026-01-01T00:00:00.000Z',
+                                },
+                            },
+                        }),
+                        { headers: { 'Content-Type': 'application/json' }, status: 200 },
+                    ),
+            ),
+        );
+
+        await expect(getSessionPitch('session-id')).resolves.toMatchObject({
+            pitch: { asset: { originalFilename: 'pitch.pdf' }, id: 'pitch-id' },
+            session: { id: 'session-id', status: 'intake' },
+        });
+    });
+
+    it('sends deck uploads as multipart form data without overriding the content type', async () => {
+        const fetchMock =
+            vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>();
+        fetchMock.mockResolvedValue(
+            new Response(
+                JSON.stringify({
+                    data: {
+                        pitch: {
+                            createdAt: '2026-01-01T00:00:00.000Z',
+                            deckAssetId: 'asset-id',
+                            equityPercentage: null,
+                            fundraisingAmount: null,
+                            fundraisingCurrency: null,
+                            fundraisingUse: null,
+                            id: 'pitch-id',
+                            status: 'draft',
+                            textInput: 'A short pitch.',
+                            updatedAt: '2026-01-01T00:00:00.000Z',
+                            valuationTerms: null,
+                        },
+                        session: {
+                            activeDurationMs: '0',
+                            completedAt: null,
+                            createdAt: '2026-01-01T00:00:00.000Z',
+                            id: 'session-id',
+                            pitchId: 'pitch-id',
+                            startedAt: null,
+                            status: 'intake',
+                            updatedAt: '2026-01-01T00:00:00.000Z',
+                        },
+                    },
+                }),
+                { headers: { 'Content-Type': 'application/json' }, status: 201 },
+            ),
+        );
+        vi.stubGlobal('fetch', fetchMock);
+
+        await createDeckPitch(
+            'session-id',
+            new File(['deck'], 'pitch.pdf', { type: 'application/pdf' }),
+            'A short pitch.',
+        );
+
+        const [, request] = fetchMock.mock.calls[0] ?? [];
+        expect(request).toMatchObject({ method: 'POST' });
+        expect(new Headers(request?.headers).get('Content-Type')).toBeNull();
+        expect(request?.body).toBeInstanceOf(FormData);
+    });
+
+    it('rejects malformed session projections at the browser boundary', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                async () =>
+                    new Response(JSON.stringify({ data: { session: { id: 'session-id' } } }), {
+                        headers: { 'Content-Type': 'application/json' },
+                        status: 200,
+                    }),
+            ),
+        );
+
+        await expect(getSessionPitch('session-id')).rejects.toEqual(
+            new ApiClientError('invalid_response', 200, 'The session response was invalid.'),
+        );
+    });
+});

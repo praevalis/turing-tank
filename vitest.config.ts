@@ -12,7 +12,7 @@ export default defineConfig({
     },
     test: {
         environment: 'node',
-        include: ['tests/unit/**/*.test.ts'],
+        include: ['tests/client/unit/**/*.test.ts', 'tests/server/unit/**/*.test.ts'],
         passWithNoTests: true,
     },
 });
