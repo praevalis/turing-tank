@@ -9,11 +9,12 @@ import { SessionProvider, useSession } from '@/stores/session-store';
 import { isSessionInvalid, toUserMessage } from '../errors';
 import { getInvestorDefinition, type InvestorKey } from '../investors';
 
+import { ClaimReviewPanel } from './claims/ClaimReviewPanel';
 import { InvestorRoomScene } from './InvestorRoomScene';
 import { LoadingStage } from './LoadingStage';
+import { PitchIntakePanel, type SessionFormValues, type SessionStep } from './PitchIntakePanel';
 import { SessionClock } from './SessionClock';
 import { SessionDialogue } from './SessionDialogue';
-import { SessionPanel, type SessionFormValues, type SessionStep } from './SessionPanel';
 
 interface SessionRoomProps {
     sessionId: string;
@@ -27,12 +28,16 @@ export function SessionRoom({ sessionId }: SessionRoomProps) {
 
     return (
         <SessionProvider onSessionInvalid={handleSessionInvalid} sessionId={sessionId}>
-            <SessionRoomContent />
+            <SessionRoomContent onSessionInvalid={handleSessionInvalid} />
         </SessionProvider>
     );
 }
 
-function SessionRoomContent() {
+interface SessionRoomContentProps {
+    onSessionInvalid: () => void;
+}
+
+function SessionRoomContent({ onSessionInvalid }: SessionRoomContentProps) {
     const clockRef = useRef<HTMLDivElement>(null);
     const dialogueRef = useRef<HTMLElement>(null);
     const panelRef = useRef<HTMLElement>(null);
@@ -49,6 +54,7 @@ function SessionRoomContent() {
         errorMessage: loadError,
         isLoading,
         pitch,
+        approvePitch,
         refresh,
         replaceDeck,
         session,
@@ -120,6 +126,12 @@ function SessionRoomContent() {
     const loadingStageExiting = canOpen && openingStage === 'exiting';
     const showPanel =
         canOpen && openingStage === 'complete' && !isSubmitting && session?.status === 'intake';
+    const showClaimReview =
+        canOpen &&
+        openingStage === 'complete' &&
+        !isSubmitting &&
+        session?.status === 'review' &&
+        pitch !== null;
 
     function handlePanelInteraction() {
         setInlineError(undefined);
@@ -249,7 +261,7 @@ function SessionRoomContent() {
             )}
             {showLoadingStage && <LoadingStage exiting={loadingStageExiting} />}
             {showPanel && session !== null && (
-                <SessionPanel
+                <PitchIntakePanel
                     disabled={isSubmitting}
                     errorMessage={inlineError}
                     onContinue={handleContinue}
@@ -259,6 +271,15 @@ function SessionRoomContent() {
                     panelRef={panelRef}
                     pitch={pitch}
                     session={session}
+                />
+            )}
+            {showClaimReview && pitch !== null && session !== null && (
+                <ClaimReviewPanel
+                    onApprove={approvePitch}
+                    onSessionInvalid={onSessionInvalid}
+                    panelHeight={panelHeight}
+                    panelRef={panelRef}
+                    pitchId={pitch.id}
                 />
             )}
         </main>

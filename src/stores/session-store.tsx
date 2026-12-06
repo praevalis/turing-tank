@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import {
     createDeckPitch as createDeckPitchApi,
     createTextPitch as createTextPitchApi,
+    approvePitch as approvePitchApi,
     getSessionPitch,
     replaceDeck as replaceDeckApi,
     submitPitch as submitPitchApi,
@@ -15,6 +16,7 @@ import { isSessionInvalid, toUserMessage } from '@/features/session/errors';
 import type { Pitch, PitchUpdates, Session } from '@/features/session/types';
 
 interface SessionContextValue {
+    approvePitch: () => Promise<void>;
     createPitch: (textInput: string, deckFile: File | undefined) => Promise<void>;
     refresh: () => Promise<void>;
     replaceDeck: (file: File) => Promise<Pitch>;
@@ -91,6 +93,12 @@ export function SessionProvider({ children, onSessionInvalid, sessionId }: Sessi
         setSession(result.session);
     }
 
+    async function approvePitch() {
+        const result = await runMutation(() => approvePitchApi(sessionId), onSessionInvalid);
+        setPitch(result.pitch);
+        setSession(result.session);
+    }
+
     async function replaceDeck(file: File): Promise<Pitch> {
         if (pitch === null) {
             throw new Error('A pitch is required before replacing its deck.');
@@ -117,6 +125,7 @@ export function SessionProvider({ children, onSessionInvalid, sessionId }: Sessi
     }
 
     const value: SessionContextValue = {
+        approvePitch,
         createPitch,
         refresh,
         replaceDeck,

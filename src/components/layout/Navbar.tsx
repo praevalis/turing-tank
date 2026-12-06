@@ -53,7 +53,7 @@ export function Navbar() {
                             }
                         }}
                         openTriggerClassName="brightness-110"
-                        panelClassName="bg-gradient-to-br from-accent-deep to-accent-night shadow-surface w-64 rounded-lg px-6 py-5 [clip-path:polygon(0_0,96%_0,100%_10px,100%_100%,0_100%)]"
+                        panelClassName="bg-linear-to-br from-accent-deep to-accent-night shadow-surface w-64 rounded-lg px-6 py-5 [clip-path:polygon(0_0,96%_0,100%_10px,100%_100%,0_100%)]"
                         trigger={
                             <>
                                 <Image

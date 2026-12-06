@@ -16,6 +16,10 @@
     --color-paper-raised: #ddd4db;
     --color-error-surface: #382a34;
     --color-error-ink: #e2b6c4;
+    --color-success-ink: #236346;
+    --color-success-surface: #23634614;
+    --color-danger-ink: #9b3b4d;
+    --color-danger-surface: #9b3b4d14;
     --color-ink: #f3eee9;
     --color-ink-muted: #bdb7bd;
     --color-paper: #e9e3e5;

@@ -3,8 +3,8 @@ import type { RefObject } from 'react';
 import { getInvestorDefinition, type InvestorKey } from '../investors';
 import type { Session } from '../types';
 
+import type { SessionStep } from './PitchIntakePanel';
 import { RecognitionDots } from './RecognitionDots';
-import type { SessionStep } from './SessionPanel';
 
 interface SessionDialogueProps {
     dialogueRef: RefObject<HTMLElement | null>;
@@ -21,8 +21,7 @@ export function SessionDialogue({
 }: SessionDialogueProps) {
     return (
         <section
-            aria-live="polite"
-            className="absolute top-18 left-4 z-10 w-[calc(100%-2rem)] rounded-[18px] border border-[#b59ab438] bg-[linear-gradient(145deg,#3b2d3bf5,#24232ff8_75%)] px-5 py-5 shadow-[0_16px_40px_#07080c66,inset_0_1px_#d5c0d014] after:absolute after:-bottom-2 after:left-[var(--dialogue-tail-x,50%)] after:size-4 after:rounded-[0_0_3px] after:border-r after:border-b after:border-[#b59ab438] after:bg-[#272430] after:content-[''] after:rotate-45 md:top-20 md:left-8 md:w-90 md:px-6"
+            className="absolute top-18 left-4 z-10 w-[calc(100%-2rem)] rounded-[18px] border border-[#b59ab438] bg-[linear-gradient(145deg,#3b2d3bf5,#24232ff8_75%)] px-5 py-5 shadow-[0_16px_40px_#07080c66,inset_0_1px_#d5c0d014] after:absolute after:-bottom-2 after:left-(--dialogue-tail-x,50%) after:size-4 after:rounded-[0_0_3px] after:border-r after:border-b after:border-[#b59ab438] after:bg-[#272430] after:content-[''] after:rotate-45 md:top-20 md:left-8 md:w-90 md:px-6"
             data-investor-dialogue
             ref={dialogueRef}
         >

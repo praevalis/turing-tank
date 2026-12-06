@@ -2,6 +2,9 @@ import { ApiClientError, isRecord, requestJson } from '@/lib/api-client';
 
 import type {
     Asset,
+    Claim,
+    ClaimConfirmationStatus,
+    ClaimKind,
     Pitch,
     PitchUpdates,
     Session,
@@ -142,6 +145,79 @@ export async function submitPitch(sessionId: string): Promise<SessionPitchMutati
     );
 }
 
+/**
+ * Lists the claims awaiting founder review for a pitch.
+ *
+ * @param pitchId Pitch identifier.
+ * @returns The pitch claim history ordered by the API.
+ */
+export async function listClaims(pitchId: string): Promise<ReadonlyArray<Claim>> {
+    return requestJson(
+        `/api/pitches/${encodeURIComponent(pitchId)}/claims`,
+        { cache: 'no-store', method: 'GET' },
+        (payload) => {
+            if (!isRecord(payload) || !Array.isArray(payload.data)) {
+                throw invalidResponse();
+            }
+
+            return payload.data.map(readClaim);
+        },
+    );
+}
+
+/**
+ * Creates a corrected successor for a pending claim.
+ *
+ * @param pitchId Pitch identifier.
+ * @param claimId Claim being corrected.
+ * @param claimText Corrected claim text.
+ * @returns The new pending claim.
+ */
+export async function correctClaim(
+    pitchId: string,
+    claimId: string,
+    claimText: string,
+): Promise<Claim> {
+    return requestJson(
+        `/api/pitches/${encodeURIComponent(pitchId)}/claims/${encodeURIComponent(claimId)}`,
+        {
+            body: JSON.stringify({ claimText }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'PATCH',
+        },
+        (payload) => readData(payload, readClaim),
+    );
+}
+
+/**
+ * Rejects a pending claim without creating a successor.
+ *
+ * @param pitchId Pitch identifier.
+ * @param claimId Claim being rejected.
+ * @returns The rejected claim.
+ */
+export async function rejectClaim(pitchId: string, claimId: string): Promise<Claim> {
+    return requestJson(
+        `/api/pitches/${encodeURIComponent(pitchId)}/claims/${encodeURIComponent(claimId)}/reject`,
+        { method: 'POST' },
+        (payload) => readData(payload, readClaim),
+    );
+}
+
+/**
+ * Approves the reviewed claims and activates the session.
+ *
+ * @param sessionId Session identifier.
+ * @returns The verified pitch and active session.
+ */
+export async function approvePitch(sessionId: string): Promise<SessionPitchMutationResponse> {
+    return requestJson(
+        `/api/sessions/${encodeURIComponent(sessionId)}/pitch/approve`,
+        { method: 'POST' },
+        readSessionPitchMutation,
+    );
+}
+
 function readSessionPitchMutation(payload: unknown): SessionPitchMutationResponse {
     if (!isRecord(payload) || !isRecord(payload.data)) {
         throw invalidResponse();
@@ -245,6 +321,40 @@ function readPitch(value: unknown): Pitch {
 }
 
 /**
+ * Validates a claim payload at the API boundary.
+ *
+ * @param value Untrusted claim payload.
+ * @returns Validated claim.
+ * @throws ApiClientError When the payload is invalid.
+ */
+function readClaim(value: unknown): Claim {
+    if (
+        !isRecord(value) ||
+        typeof value.id !== 'string' ||
+        typeof value.pitchId !== 'string' ||
+        typeof value.claimText !== 'string' ||
+        !isClaimKind(value.claimKind) ||
+        !isClaimConfirmationStatus(value.confirmationStatus) ||
+        (value.supersededByClaimId !== null && typeof value.supersededByClaimId !== 'string') ||
+        typeof value.createdAt !== 'string' ||
+        typeof value.updatedAt !== 'string'
+    ) {
+        throw invalidResponse();
+    }
+
+    return {
+        claimKind: value.claimKind,
+        claimText: value.claimText,
+        confirmationStatus: value.confirmationStatus,
+        createdAt: value.createdAt,
+        id: value.id,
+        pitchId: value.pitchId,
+        supersededByClaimId: value.supersededByClaimId,
+        updatedAt: value.updatedAt,
+    };
+}
+
+/**
  * Validates an uploaded asset payload at the API boundary.
  *
  * @param value Untrusted asset payload.
@@ -306,6 +416,25 @@ function isPitchStatus(value: unknown): value is Pitch['status'] {
  */
 function isAssetUploadStatus(value: unknown): value is Asset['uploadStatus'] {
     return value === 'failed' || value === 'pending' || value === 'ready';
+}
+
+/** Checks whether a value is a supported claim kind. */
+function isClaimKind(value: unknown): value is ClaimKind {
+    return (
+        value === 'business_model' ||
+        value === 'customer' ||
+        value === 'fundraising' ||
+        value === 'market' ||
+        value === 'other' ||
+        value === 'problem' ||
+        value === 'solution' ||
+        value === 'traction'
+    );
+}
+
+/** Checks whether a value is a supported claim confirmation status. */
+function isClaimConfirmationStatus(value: unknown): value is ClaimConfirmationStatus {
+    return value === 'confirmed' || value === 'pending' || value === 'rejected';
 }
 
 /**

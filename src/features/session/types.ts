@@ -1,6 +1,16 @@
 export type SessionStatus = 'active' | 'intake' | 'review';
 export type PitchStatus = 'draft' | 'verified';
 export type AssetUploadStatus = 'failed' | 'pending' | 'ready';
+export type ClaimKind =
+    | 'business_model'
+    | 'customer'
+    | 'fundraising'
+    | 'market'
+    | 'other'
+    | 'problem'
+    | 'solution'
+    | 'traction';
+export type ClaimConfirmationStatus = 'confirmed' | 'pending' | 'rejected';
 
 export interface Session {
     id: string;
@@ -35,6 +45,17 @@ export interface Pitch {
     status: PitchStatus;
     equityPercentage: string | null;
     valuationTerms: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface Claim {
+    id: string;
+    pitchId: string;
+    claimText: string;
+    claimKind: ClaimKind;
+    confirmationStatus: ClaimConfirmationStatus;
+    supersededByClaimId: string | null;
     createdAt: string;
     updatedAt: string;
 }
