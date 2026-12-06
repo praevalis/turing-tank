@@ -25,6 +25,7 @@
     --color-accent-light-muted: #bfa6b9;
     --color-paper-bright: #f6f1f2;
     --container-page: 86rem;
+    --animate-color-pulse: color-pulse 1.6s ease-in-out infinite;
 }
 
 @theme inline {
@@ -92,6 +93,17 @@
             inset 0 1px #d9bed133;
     }
 
+    @keyframes color-pulse {
+        0%,
+        100% {
+            color: #958896;
+        }
+
+        50% {
+            color: #f3eee9;
+        }
+    }
+
     .surface-plum-glow {
         background: radial-gradient(ellipse at 84% 12%, #46344466, transparent 58%);
     }
@@ -131,6 +143,41 @@
 }
 
 @layer base {
+    /* Keep native scroll surfaces consistent with the room's plum-on-canvas treatment. */
+    * {
+        scrollbar-color: var(--color-accent) var(--color-canvas-subtle);
+        scrollbar-width: thin;
+    }
+
+    *::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+
+    *::-webkit-scrollbar-track {
+        background: var(--color-canvas-subtle);
+        border-radius: 9999px;
+    }
+
+    *::-webkit-scrollbar-thumb {
+        background: var(--color-accent);
+        border-radius: 9999px;
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+        background: var(--color-accent-light);
+    }
+
+    *::-webkit-scrollbar-button {
+        width: 0;
+        height: 0;
+        display: none;
+    }
+
+    *::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
     body {
         min-height: 100vh;
         background: var(--color-canvas);

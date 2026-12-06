@@ -2,20 +2,36 @@
 
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
+import { createSession } from '@/features/session/api';
 import { useAuth } from '@/stores/auth-store';
 
 export function HeroSection() {
     const router = useRouter();
     const { state } = useAuth();
+    const [isStarting, setIsStarting] = useState(false);
+    const [startError, setStartError] = useState(false);
 
-    function handleStartRehearsal() {
-        if (state.status === 'loading' || state.status === 'authenticated') {
+    async function handleStartRehearsal() {
+        if (state.status === 'loading' || isStarting) {
+            return;
+        }
+        if (state.status !== 'authenticated') {
+            router.push('/sign-in');
             return;
         }
 
-        router.push('/sign-in');
+        setIsStarting(true);
+        setStartError(false);
+        try {
+            const session = await createSession();
+            router.push(`/sessions/${session.id}`);
+        } catch {
+            setStartError(true);
+            setIsStarting(false);
+        }
     }
 
     return (
@@ -36,9 +52,19 @@ export function HeroSection() {
                     answers.
                 </p>
                 <div className="mt-7 lg:mt-8">
-                    <Button onClick={handleStartRehearsal} variant="primary">
-                        Start a rehearsal
+                    <Button
+                        disabled={isStarting || state.status === 'loading'}
+                        onClick={handleStartRehearsal}
+                        size="lg"
+                        variant="primary"
+                    >
+                        {isStarting ? 'Opening the room' : 'Start a rehearsal'}
                     </Button>
+                    {startError && (
+                        <p className="mt-3 text-sm text-error-ink" role="alert">
+                            We could not open a rehearsal. Try again.
+                        </p>
+                    )}
                 </div>
             </div>
             <div className="surface-stage relative -mx-5 min-h-75 overflow-hidden [clip-path:polygon(3%_0,97%_0,100%_100%,0_100%)] after:pointer-events-none after:absolute after:bottom-0 after:z-30 after:h-11 after:w-full md:mx-0 md:aspect-8/5 md:min-h-0 md:[clip-path:polygon(5%_0,95%_0,100%_100%,0_100%)]">

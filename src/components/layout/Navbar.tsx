@@ -93,10 +93,11 @@ export function Navbar() {
                             </p>
                         </div>
                         <Button
-                            className="mt-5 min-h-11 w-full gap-2 px-4 text-sm md:min-h-11 md:px-4 md:text-sm disabled:pointer-events-none disabled:cursor-wait disabled:opacity-72"
+                            className="mt-5 w-full gap-2 disabled:pointer-events-none disabled:cursor-wait disabled:opacity-72"
                             disabled={isSigningOut}
                             onClick={handleSignOut}
-                            variant="secondary"
+                            size="md"
+                            variant="outline"
                         >
                             <svg
                                 aria-hidden="true"
