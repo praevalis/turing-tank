@@ -2,8 +2,10 @@ import type {
     EvidenceRepositorySet,
     EvidenceUnitOfWork,
 } from '@/server/evidence/domain/repositories';
+import { KyselyClaimRepository } from '@/server/pitches/persistence/claim-repository';
 import { runInAuthenticatedTransaction } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
+import { KyselySessionRepository } from '@/server/sessions/persistence/session-repository';
 
 import type { EvidenceDatabase } from './database';
 import { KyselyEvidenceClaimRepository } from './evidence-claim-repository';
@@ -31,8 +33,10 @@ export class KyselyEvidenceUnitOfWork implements EvidenceUnitOfWork {
     ): Promise<Result> {
         return runInAuthenticatedTransaction(this.database, userId, async (transaction) =>
             operation({
+                claims: new KyselyClaimRepository(transaction),
                 evidenceClaims: new KyselyEvidenceClaimRepository(transaction),
                 evidenceItems: new KyselyEvidenceItemRepository(transaction),
+                sessions: new KyselySessionRepository(transaction),
                 sources: new KyselySourceRepository(transaction),
             }),
         );

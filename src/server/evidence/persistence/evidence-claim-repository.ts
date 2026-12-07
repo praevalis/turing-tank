@@ -4,7 +4,10 @@ import type { Selectable } from 'kysely';
 
 import type { EvidenceClaim } from '@/server/evidence/domain/entities';
 import type { EvidenceRelationshipKind } from '@/server/evidence/domain/enums';
-import { EvidenceClaimRelationshipConflictError } from '@/server/evidence/domain/errors';
+import {
+    EvidenceClaimRelationshipConflictError,
+    EvidenceClaimSessionPitchConflictError,
+} from '@/server/evidence/domain/errors';
 import type { EvidenceClaimRepository } from '@/server/evidence/domain/repositories';
 
 import type { EvidenceDatabaseExecutor } from './database';
@@ -33,20 +36,24 @@ export class KyselyEvidenceClaimRepository implements EvidenceClaimRepository {
         claimId: string,
         relationshipKind: EvidenceRelationshipKind,
     ): Promise<EvidenceClaim> {
-        const row = await this.database
-            .withSchema('turing_app')
-            .insertInto('evidence_claims')
-            .values({
-                id: randomUUID(),
-                evidence_item_id: evidenceItemId,
-                claim_id: claimId,
-                relationship_kind: relationshipKind,
-                created_at: new Date(),
-            })
-            .returningAll()
-            .executeTakeFirstOrThrow();
+        try {
+            const row = await this.database
+                .withSchema('turing_app')
+                .insertInto('evidence_claims')
+                .values({
+                    id: randomUUID(),
+                    evidence_item_id: evidenceItemId,
+                    claim_id: claimId,
+                    relationship_kind: relationshipKind,
+                    created_at: new Date(),
+                })
+                .returningAll()
+                .executeTakeFirstOrThrow();
 
-        return mapEvidenceClaim(row);
+            return mapEvidenceClaim(row);
+        } catch (error: unknown) {
+            throw mapEvidenceConstraintError(error);
+        }
     }
 
     /**
@@ -72,22 +79,26 @@ export class KyselyEvidenceClaimRepository implements EvidenceClaimRepository {
             return [];
         }
 
-        const rows = await this.database
-            .withSchema('turing_app')
-            .insertInto('evidence_claims')
-            .values(
-                relationships.map(({ claimId, relationshipKind }) => ({
-                    id: randomUUID(),
-                    evidence_item_id: evidenceItemId,
-                    claim_id: claimId,
-                    relationship_kind: relationshipKind,
-                    created_at: new Date(),
-                })),
-            )
-            .returningAll()
-            .execute();
+        try {
+            const rows = await this.database
+                .withSchema('turing_app')
+                .insertInto('evidence_claims')
+                .values(
+                    relationships.map(({ claimId, relationshipKind }) => ({
+                        id: randomUUID(),
+                        evidence_item_id: evidenceItemId,
+                        claim_id: claimId,
+                        relationship_kind: relationshipKind,
+                        created_at: new Date(),
+                    })),
+                )
+                .returningAll()
+                .execute();
 
-        return rows.map(mapEvidenceClaim);
+            return rows.map(mapEvidenceClaim);
+        } catch (error: unknown) {
+            throw mapEvidenceConstraintError(error);
+        }
     }
 
     /**
@@ -148,4 +159,20 @@ function mapEvidenceClaim(row: EvidenceClaimRow): EvidenceClaim {
         id: row.id,
         relationshipKind: row.relationship_kind,
     };
+}
+
+function mapEvidenceConstraintError(error: unknown): unknown {
+    if (
+        isRecord(error) &&
+        error.code === '23514' &&
+        error.constraint === 'evidence_claims_session_pitch_match'
+    ) {
+        return new EvidenceClaimSessionPitchConflictError();
+    }
+
+    return error;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
 }

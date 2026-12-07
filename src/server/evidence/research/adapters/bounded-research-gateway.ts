@@ -94,6 +94,7 @@ export class BoundedResearchGateway implements ResearchGateway {
                 return {
                     attempts,
                     candidates: result.candidates,
+                    claimId: normalizedRequest.claimId,
                     provider: provider.provider,
                     providerId: provider.id,
                 };

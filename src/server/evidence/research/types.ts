@@ -50,6 +50,7 @@ export interface ResearchAttempt {
 }
 
 export interface ResearchResult {
+    claimId: string;
     providerId: string;
     provider: string;
     candidates: ReadonlyArray<ResearchCandidate>;

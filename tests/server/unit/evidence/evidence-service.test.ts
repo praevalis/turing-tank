@@ -1,0 +1,307 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { EvidenceService } from '@/server/evidence/application/evidence-service';
+import type { EvidenceClaim, EvidenceItem, Source } from '@/server/evidence/domain/entities';
+import type {
+    EvidenceClaimRepository,
+    EvidenceItemRepository,
+    EvidenceRepositorySet,
+    EvidenceUnitOfWork,
+    SourceRepository,
+} from '@/server/evidence/domain/repositories';
+import type { ResearchGateway } from '@/server/evidence/research/ports/research-gateway';
+import type {
+    ResearchCandidate,
+    ResearchResult,
+    ResearchScope,
+} from '@/server/evidence/research/types';
+import type { Claim } from '@/server/pitches/domain/entities';
+import type { Session } from '@/server/sessions/domain/entities';
+
+describe('evidence service', () => {
+    it('researches only a current confirmed claim in the visible session pitch', async () => {
+        const claim = createClaim();
+        const gateway = createGateway();
+        const repositories = createRepositories({ claim });
+        const service = new EvidenceService(createUnitOfWork(repositories), gateway);
+
+        await expect(
+            service.researchClaim('user-id', 'session-id', 'claim-id', researchScope),
+        ).resolves.toEqual(researchResult);
+        expect(gateway.research).toHaveBeenCalledWith({
+            claimId: 'claim-id',
+            claimText: claim.claimText,
+            scope: researchScope,
+        });
+    });
+
+    it('persists only selected candidates with their explicit evidence classifications', async () => {
+        const claim = createClaim();
+        const firstCandidate = createCandidate('first');
+        const secondCandidate = createCandidate('second');
+        const repositories = createRepositories({ claim });
+        const service = new EvidenceService(createUnitOfWork(repositories), createGateway());
+
+        const result = await service.acceptResearch('user-id', {
+            result: {
+                ...researchResult,
+                candidates: [firstCandidate, secondCandidate],
+            },
+            acceptedCandidates: [
+                {
+                    candidateIndex: 0,
+                    evidenceKind: 'fact',
+                    relationshipKind: 'supports',
+                },
+                {
+                    candidateIndex: 1,
+                    evidenceKind: 'estimate',
+                    relationshipKind: 'challenges',
+                },
+            ],
+            sessionId: 'session-id',
+        });
+
+        expect(result.status).toBe('accepted');
+        expect(result.accepted).toHaveLength(2);
+        expect(repositories.sources.create).toHaveBeenNthCalledWith(
+            1,
+            firstCandidate.source.sourceUrl,
+            firstCandidate.source.title,
+            firstCandidate.source.publisher,
+            firstCandidate.source.retrievedAt,
+            firstCandidate.source.contentChecksum,
+        );
+        expect(repositories.evidenceItems.create).toHaveBeenNthCalledWith(
+            2,
+            'session-id',
+            'source-2',
+            secondCandidate.content,
+            'estimate',
+        );
+        expect(repositories.evidenceClaims.create).toHaveBeenNthCalledWith(
+            2,
+            'evidence-item-2',
+            'claim-id',
+            'challenges',
+        );
+    });
+
+    it('leaves a claim unverified when research has no accepted candidates', async () => {
+        const repositories = createRepositories({ claim: createClaim() });
+        const service = new EvidenceService(createUnitOfWork(repositories), createGateway());
+
+        await expect(
+            service.acceptResearch('user-id', {
+                result: { ...researchResult, candidates: [] },
+                acceptedCandidates: [],
+                sessionId: 'session-id',
+            }),
+        ).resolves.toEqual({ accepted: [], status: 'unverified' });
+        expect(repositories.sources.create).not.toHaveBeenCalled();
+        expect(repositories.evidenceItems.create).not.toHaveBeenCalled();
+        expect(repositories.evidenceClaims.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a selected candidate that was not returned by research', async () => {
+        const repositories = createRepositories({ claim: createClaim() });
+        const service = new EvidenceService(createUnitOfWork(repositories), createGateway());
+
+        await expect(
+            service.acceptResearch('user-id', {
+                result: researchResult,
+                acceptedCandidates: [
+                    {
+                        candidateIndex: 1,
+                        evidenceKind: 'fact',
+                        relationshipKind: 'supports',
+                    },
+                ],
+                sessionId: 'session-id',
+            }),
+        ).rejects.toMatchObject({ code: 'evidence_research_result_invalid' });
+        expect(repositories.sources.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects selecting the same research candidate more than once', async () => {
+        const repositories = createRepositories({ claim: createClaim() });
+        const service = new EvidenceService(createUnitOfWork(repositories), createGateway());
+
+        await expect(
+            service.acceptResearch('user-id', {
+                result: {
+                    ...researchResult,
+                    candidates: [createCandidate('duplicate')],
+                },
+                acceptedCandidates: [
+                    { candidateIndex: 0, evidenceKind: 'fact', relationshipKind: 'supports' },
+                    { candidateIndex: 0, evidenceKind: 'estimate', relationshipKind: 'challenges' },
+                ],
+                sessionId: 'session-id',
+            }),
+        ).rejects.toMatchObject({ code: 'evidence_research_result_invalid' });
+        expect(repositories.sources.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects research for a pending claim', async () => {
+        const repositories = createRepositories({
+            claim: createClaim({ confirmationStatus: 'pending' }),
+        });
+        const gateway = createGateway();
+        const service = new EvidenceService(createUnitOfWork(repositories), gateway);
+
+        await expect(
+            service.researchClaim('user-id', 'session-id', 'claim-id', researchScope),
+        ).rejects.toMatchObject({ code: 'evidence_claim_not_confirmed' });
+        expect(gateway.research).not.toHaveBeenCalled();
+    });
+});
+
+const researchScope: ResearchScope = {
+    excludeDomains: [],
+    includeDomains: ['example.com'],
+    maxContentCharacters: 1_000,
+    maxResults: 3,
+};
+
+const researchResult: ResearchResult = {
+    attempts: [{ durationMs: 25, outcome: 'success', provider: 'tavily', providerId: 'primary' }],
+    candidates: [createCandidate('default')],
+    claimId: 'claim-id',
+    provider: 'tavily',
+    providerId: 'primary',
+};
+
+function createGateway(): ResearchGateway & {
+    research: ReturnType<typeof vi.fn<ResearchGateway['research']>>;
+} {
+    return {
+        research: vi.fn<ResearchGateway['research']>().mockResolvedValue(researchResult),
+    };
+}
+
+function createRepositories(options: { claim: Claim }): EvidenceRepositorySet & {
+    evidenceClaims: EvidenceClaimRepository & {
+        create: ReturnType<typeof vi.fn<EvidenceClaimRepository['create']>>;
+    };
+    evidenceItems: EvidenceItemRepository & {
+        create: ReturnType<typeof vi.fn<EvidenceItemRepository['create']>>;
+    };
+    sources: SourceRepository & {
+        create: ReturnType<typeof vi.fn<SourceRepository['create']>>;
+    };
+} {
+    let sourceNumber = 0;
+    let evidenceItemNumber = 0;
+    let evidenceClaimNumber = 0;
+    const session = createSession();
+    const sources: SourceRepository & {
+        create: ReturnType<typeof vi.fn<SourceRepository['create']>>;
+    } = {
+        create: vi.fn(async (sourceUrl, title, publisher, retrievedAt, contentChecksum) => {
+            sourceNumber += 1;
+            return {
+                contentChecksum,
+                createdAt: retrievedAt,
+                id: `source-${sourceNumber}`,
+                publisher,
+                retrievedAt,
+                sourceUrl,
+                title,
+            } satisfies Source;
+        }),
+    };
+    const evidenceItems: EvidenceItemRepository & {
+        create: ReturnType<typeof vi.fn<EvidenceItemRepository['create']>>;
+    } = {
+        create: vi.fn(async (sessionId, sourceId, statement, evidenceKind) => {
+            evidenceItemNumber += 1;
+            return {
+                createdAt: new Date('2026-01-02T03:04:05.000Z'),
+                evidenceKind,
+                id: `evidence-item-${evidenceItemNumber}`,
+                sessionId,
+                sourceId,
+                statement,
+            } satisfies EvidenceItem;
+        }),
+        listBySessionId: vi.fn(async () => []),
+    };
+    const evidenceClaims: EvidenceClaimRepository & {
+        create: ReturnType<typeof vi.fn<EvidenceClaimRepository['create']>>;
+    } = {
+        create: vi.fn(async (evidenceItemId, claimId, relationshipKind) => {
+            evidenceClaimNumber += 1;
+            return {
+                claimId,
+                createdAt: new Date('2026-01-02T03:04:05.000Z'),
+                evidenceItemId,
+                id: `evidence-claim-${evidenceClaimNumber}`,
+                relationshipKind,
+            } satisfies EvidenceClaim;
+        }),
+        createMany: vi.fn(async () => []),
+        listByClaimId: vi.fn(async () => []),
+        listByEvidenceItemId: vi.fn(async () => []),
+    };
+
+    return {
+        claims: { listByPitchId: vi.fn(async () => [options.claim]) },
+        evidenceClaims,
+        evidenceItems,
+        sessions: { findById: vi.fn(async () => session) },
+        sources,
+    };
+}
+
+function createUnitOfWork(repositories: EvidenceRepositorySet): EvidenceUnitOfWork {
+    return {
+        run: async <Result>(
+            _userId: string,
+            operation: (repositories: EvidenceRepositorySet) => Promise<Result>,
+        ): Promise<Result> => operation(repositories),
+    };
+}
+
+function createClaim(overrides: Partial<Claim> = {}): Claim {
+    const now = new Date('2026-01-01T00:00:00.000Z');
+    return {
+        claimKind: 'customer',
+        claimText: 'Independent clinics need fewer missed appointments.',
+        confirmationStatus: 'confirmed',
+        createdAt: now,
+        id: 'claim-id',
+        pitchId: 'pitch-id',
+        supersededByClaimId: null,
+        updatedAt: now,
+        ...overrides,
+    };
+}
+
+function createSession(): Session {
+    const now = new Date('2026-01-01T00:00:00.000Z');
+    return {
+        activeDurationMs: BigInt(0),
+        completedAt: null,
+        createdAt: now,
+        id: 'session-id',
+        pitchId: 'pitch-id',
+        startedAt: now,
+        status: 'active',
+        updatedAt: now,
+        userId: 'user-id',
+    };
+}
+
+function createCandidate(label: string): ResearchCandidate {
+    return {
+        content: `Source-backed statement ${label}.`,
+        source: {
+            contentChecksum: `sha256:${label}`,
+            publisher: 'example.com',
+            retrievedAt: new Date('2026-01-02T03:04:05.000Z'),
+            sourceUrl: `https://example.com/${label}`,
+            title: `Example ${label} source`,
+        },
+    };
+}

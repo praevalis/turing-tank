@@ -1,3 +1,6 @@
+import type { ClaimRepository } from '@/server/pitches/domain/repositories';
+import type { SessionRepository } from '@/server/sessions/domain/repositories';
+
 import type { EvidenceClaim, EvidenceItem, Source } from './entities';
 import type { EvidenceKind, EvidenceRelationshipKind } from './enums';
 
@@ -109,8 +112,10 @@ export interface EvidenceClaimRepository {
 }
 
 export interface EvidenceRepositorySet {
+    claims: Pick<ClaimRepository, 'listByPitchId'>;
     evidenceClaims: EvidenceClaimRepository;
     evidenceItems: EvidenceItemRepository;
+    sessions: Pick<SessionRepository, 'findById'>;
     sources: SourceRepository;
 }
 

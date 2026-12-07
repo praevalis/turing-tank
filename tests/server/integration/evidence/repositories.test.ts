@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
     EvidenceClaimRelationshipConflictError,
+    EvidenceClaimSessionPitchConflictError,
     EvidenceSessionNotFoundError,
 } from '@/server/evidence/domain/errors';
 import type { EvidenceDatabase } from '@/server/evidence/persistence/database';
@@ -232,6 +233,45 @@ describe('evidence repositories integration', () => {
         ).rejects.toBeInstanceOf(EvidenceClaimRelationshipConflictError);
     });
 
+    it('rejects a claim relationship that crosses session pitches', async () => {
+        const owner = await createUser('evidence-pitch-scope-owner');
+        const context = getContext();
+        const firstSession = await createActiveSession(owner.id, 'evidence-pitch-scope-first');
+        const secondSession = await createActiveSession(owner.id, 'evidence-pitch-scope-second');
+        const firstClaim = getClaim(firstSession.claims, 0);
+        const secondClaim = getClaim(secondSession.claims, 0);
+
+        await expect(
+            context.evidenceUnitOfWork.run(
+                owner.id,
+                async ({ evidenceClaims, evidenceItems, sources }) => {
+                    const source = await sources.create(
+                        'https://example.com/research/pitch-scope',
+                        'Pitch scope source',
+                        'Example Publisher',
+                        new Date('2026-01-02T03:04:05.000Z'),
+                        'sha256:pitch-scope',
+                    );
+                    const evidenceItem = await evidenceItems.create(
+                        firstSession.session.id,
+                        source.id,
+                        'Evidence belongs to the first session pitch.',
+                        'fact',
+                    );
+
+                    await evidenceClaims.create(evidenceItem.id, secondClaim.id, 'supports');
+                },
+            ),
+        ).rejects.toBeInstanceOf(EvidenceClaimSessionPitchConflictError);
+
+        await expect(
+            context.evidenceUnitOfWork.run(owner.id, ({ evidenceItems }) =>
+                evidenceItems.listBySessionId(firstSession.session.id),
+            ),
+        ).resolves.toEqual([]);
+        expect(firstClaim.id).not.toBe(secondClaim.id);
+    });
+
     async function createUser(label: string): Promise<{ id: string }> {
         const context = getContext();
         const email = `${label}-${randomUUID()}@example.com`;
@@ -250,13 +290,11 @@ describe('evidence repositories integration', () => {
         const pitch = await context.pitchesUnitOfWork.run(userId, ({ pitches }) =>
             pitches.create(userId, `${label} pitch`, '100000', 'USD', 'Validate customer demand'),
         );
-        await context.pitchesUnitOfWork.run(userId, async ({ claims, pitches }) => {
+        await context.pitchesUnitOfWork.run(userId, async ({ claims }) => {
             await claims.createMany(pitch.id, [
                 { claimKind: 'customer', claimText: `${label} customers need the product.` },
                 { claimKind: 'traction', claimText: `${label} customers keep using the product.` },
             ]);
-            await claims.confirmCurrent(pitch.id);
-            await pitches.verify(pitch.id);
         });
 
         const session = await context.sessionsUnitOfWork.run(userId, ({ sessions }) =>
@@ -268,6 +306,10 @@ describe('evidence repositories integration', () => {
         await context.sessionsUnitOfWork.run(userId, ({ sessions }) =>
             sessions.beginReview(session.id),
         );
+        await context.pitchesUnitOfWork.run(userId, async ({ claims, pitches }) => {
+            await claims.confirmCurrent(pitch.id);
+            await pitches.verify(pitch.id);
+        });
         const activeSession = await context.sessionsUnitOfWork.run(userId, ({ sessions }) =>
             sessions.activate(session.id, pitch.id),
         );
