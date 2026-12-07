@@ -50,6 +50,8 @@ Investor modules and neutral capability modules define the tools they own. A neu
 
 The runtime boundary does not make the application the owner of every tool. It supplies the cross-cutting controls that protect the session and the founder's data. Tool-specific behavior, prompts, schemas, and provider integrations remain with the module that owns the tool.
 
+Claim-scoped research is an evidence-owned capability exposed through provider-neutral `ResearchProvider` and `ResearchGateway` ports. Its initial external lookup adapter is Tavily Search, configured through the server-only platform configuration boundary. The adapter receives only a confirmed claim and bounded research scope, returns transient source-backed candidates with safe metadata, and does not decide what becomes accepted evidence. Raw provider responses remain outside application state, and the evidence acceptance service owns durable source and evidence records.
+
 An evidence service decides which results become shared session evidence and records the sources connected to those findings. Investors can interpret the same evidence differently, but they do not receive different versions of the factual record. Financial calculations, offer checks, session limits, and state transitions remain application or domain services that an agent cannot bypass by choosing a tool.
 
 ## PostgreSQL and Workflow Checkpoints
