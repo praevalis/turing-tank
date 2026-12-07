@@ -281,7 +281,7 @@ Prompts, behavior rules, internal thresholds, and investor-owned tools do not be
 
 ## Evidence and Sources
 
-`Source` records the provenance of an external reference. `EvidenceItem` records a factual statement accepted into a session. Evidence is shared across the panel, even when one investor initiated the research.
+`Source` records the provenance of an external reference. `EvidenceItem` records a source-backed statement accepted into a session. Its `evidence_kind` is one of `fact`, `estimate`, or `opinion`: a fact includes directly observed or reported measurements and benchmarks, an estimate includes sourced ranges or forecasts, and an opinion is an attributed expert or analyst judgment. Evidence is shared across the panel, even when one investor initiated the research. Assumptions and investor interpretations remain separate from evidence items.
 
 `evidence_claims` links evidence to claims. The relationship is many-to-many because one source statement can support or challenge several claims, and a claim can have several supporting or contradictory evidence items. `relationship_kind` describes whether the evidence supports, challenges, or otherwise relates to the claim.
 

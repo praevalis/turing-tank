@@ -36,11 +36,17 @@ A work package is a major chunk of effort. A slice is a small, independently rev
 - [x] WP3.5 Build the session-led pitch intake, deck review and founder-confirmation frontend against the completed backend contracts.
 - [x] WP3.6 Build the in-session claim review and founder-approval frontend against the completed claims and session contracts.
 
+## WP4: Research and Evidence
+
+- [x] WP4.1 Establish source, evidence-item, and evidence-claim domain records, PostgreSQL persistence, session ownership, provenance constraints, and repository integration tests.
+- [ ] WP4.2 Define the provider-neutral claim-scoped research capability, research scope/budget/retry policy, safe source metadata contract, and the approved first external lookup adapter boundary.
+- [ ] WP4.3 Build the evidence acceptance service that validates lookup results, preserves support/challenge relationships to confirmed claims, exposes shared evidence to later session consumers, and leaves failed or insufficient research unverified.
+- [ ] WP4.4 Build authorized session-scoped evidence and research-status read contracts with deterministic recovery, idempotency, concurrency, and boundary tests for later investor and live-session workflows.
+
 ## Later Work Packages
 
 The following work packages define the implementation scope. Their slices will be added when each package is prepared for execution. WP3 establishes only the session bootstrap and intake handoff needed for pitch preparation; full live session orchestration remains in WP6.
 
-- WP4: Research and evidence.
 - WP5: Investor definitions and agent capabilities.
 - WP6: Session orchestration and live interaction.
 - WP7: Negotiation and offers.
