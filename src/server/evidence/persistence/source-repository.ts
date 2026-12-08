@@ -52,6 +52,28 @@ export class KyselySourceRepository implements SourceRepository {
 
         return mapSource(row);
     }
+
+    /**
+     * Lists provenance metadata for the supplied source identifiers.
+     *
+     * @param sourceIds Source identifiers.
+     * @returns Sources ordered by identifier.
+     */
+    public async listByIds(sourceIds: ReadonlyArray<string>): Promise<ReadonlyArray<Source>> {
+        if (sourceIds.length === 0) {
+            return [];
+        }
+
+        const rows = await this.database
+            .withSchema('turing_app')
+            .selectFrom('sources')
+            .selectAll()
+            .where('id', 'in', sourceIds)
+            .orderBy('id', 'asc')
+            .execute();
+
+        return rows.map(mapSource);
+    }
 }
 
 function mapSource(row: SourceRow): Source {

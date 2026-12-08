@@ -149,6 +149,31 @@ export class KyselyEvidenceClaimRepository implements EvidenceClaimRepository {
 
         return rows.map(mapEvidenceClaim);
     }
+
+    /**
+     * Lists relationships for multiple evidence items.
+     *
+     * @param evidenceItemIds Evidence item identifiers.
+     * @returns Relationships ordered by creation time and identifier.
+     */
+    public async listByEvidenceItemIds(
+        evidenceItemIds: ReadonlyArray<string>,
+    ): Promise<ReadonlyArray<EvidenceClaim>> {
+        if (evidenceItemIds.length === 0) {
+            return [];
+        }
+
+        const rows = await this.database
+            .withSchema('turing_app')
+            .selectFrom('evidence_claims')
+            .selectAll()
+            .where('evidence_item_id', 'in', evidenceItemIds)
+            .orderBy('created_at', 'asc')
+            .orderBy('id', 'asc')
+            .execute();
+
+        return rows.map(mapEvidenceClaim);
+    }
 }
 
 function mapEvidenceClaim(row: EvidenceClaimRow): EvidenceClaim {

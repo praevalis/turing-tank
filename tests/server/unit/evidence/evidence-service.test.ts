@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { EvidenceService } from '@/server/evidence/application/evidence-service';
+import {
+    EvidenceService,
+    type EvidenceRecord,
+} from '@/server/evidence/application/evidence-service';
 import type { EvidenceClaim, EvidenceItem, Source } from '@/server/evidence/domain/entities';
 import type {
     EvidenceClaimRepository,
@@ -27,11 +30,57 @@ describe('evidence service', () => {
 
         await expect(
             service.researchClaim('user-id', 'session-id', 'claim-id', researchScope),
-        ).resolves.toEqual(researchResult);
+        ).resolves.toEqual({ result: researchResult, status: 'researched' });
         expect(gateway.research).toHaveBeenCalledWith({
             claimId: 'claim-id',
             claimText: claim.claimText,
             scope: researchScope,
+        });
+    });
+
+    it('reuses accepted claim evidence without invoking the research gateway', async () => {
+        const evidence = createEvidenceRecord();
+        const gateway = createGateway();
+        const repositories = createRepositories({ claim: createClaim(), evidence: [evidence] });
+        const service = new EvidenceService(createUnitOfWork(repositories), gateway);
+
+        await expect(
+            service.researchClaim('user-id', 'session-id', 'claim-id', researchScope),
+        ).resolves.toEqual({ evidence: [evidence], status: 'reused' });
+        expect(gateway.research).not.toHaveBeenCalled();
+    });
+
+    it('derives claim research status from accepted evidence', async () => {
+        const repositories = createRepositories({
+            claim: createClaim(),
+            evidence: [createEvidenceRecord()],
+        });
+        const service = new EvidenceService(createUnitOfWork(repositories), createGateway());
+
+        await expect(service.getResearchStatus('user-id', 'session-id')).resolves.toEqual({
+            claims: [{ claimId: 'claim-id', evidenceCount: 1, status: 'verified' }],
+            sessionId: 'session-id',
+        });
+    });
+
+    it('reports a current claim as unverified when no evidence is accepted', async () => {
+        const repositories = createRepositories({ claim: createClaim() });
+        const service = new EvidenceService(createUnitOfWork(repositories), createGateway());
+
+        await expect(service.getResearchStatus('user-id', 'session-id')).resolves.toEqual({
+            claims: [{ claimId: 'claim-id', evidenceCount: 0, status: 'unverified' }],
+            sessionId: 'session-id',
+        });
+    });
+
+    it('rejects a session evidence read when the session is inaccessible', async () => {
+        const repositories = createRepositories({ claim: createClaim(), sessionVisible: false });
+        const service = new EvidenceService(createUnitOfWork(repositories), createGateway());
+
+        await expect(
+            service.getSessionEvidence('user-id', 'missing-session'),
+        ).rejects.toMatchObject({
+            code: 'evidence_session_not_found',
         });
     });
 
@@ -98,6 +147,26 @@ describe('evidence service', () => {
                 sessionId: 'session-id',
             }),
         ).resolves.toEqual({ accepted: [], status: 'unverified' });
+        expect(repositories.sources.create).not.toHaveBeenCalled();
+        expect(repositories.evidenceItems.create).not.toHaveBeenCalled();
+        expect(repositories.evidenceClaims.create).not.toHaveBeenCalled();
+    });
+
+    it('returns existing claim evidence when another agent accepted it first', async () => {
+        const evidence = createEvidenceRecord();
+        const repositories = createRepositories({ claim: createClaim(), evidence: [evidence] });
+        const service = new EvidenceService(createUnitOfWork(repositories), createGateway());
+
+        await expect(
+            service.acceptResearch('user-id', {
+                result: researchResult,
+                acceptedCandidates: [
+                    { candidateIndex: 0, evidenceKind: 'fact', relationshipKind: 'supports' },
+                ],
+                sessionId: 'session-id',
+            }),
+        ).resolves.toEqual({ accepted: [evidence], status: 'accepted' });
+        expect(repositories.sessions.findByIdForUpdate).toHaveBeenCalledWith('session-id');
         expect(repositories.sources.create).not.toHaveBeenCalled();
         expect(repositories.evidenceItems.create).not.toHaveBeenCalled();
         expect(repositories.evidenceClaims.create).not.toHaveBeenCalled();
@@ -180,7 +249,11 @@ function createGateway(): ResearchGateway & {
     };
 }
 
-function createRepositories(options: { claim: Claim }): EvidenceRepositorySet & {
+function createRepositories(options: {
+    claim: Claim;
+    evidence?: ReadonlyArray<EvidenceRecord>;
+    sessionVisible?: boolean;
+}): EvidenceRepositorySet & {
     evidenceClaims: EvidenceClaimRepository & {
         create: ReturnType<typeof vi.fn<EvidenceClaimRepository['create']>>;
     };
@@ -195,6 +268,7 @@ function createRepositories(options: { claim: Claim }): EvidenceRepositorySet & 
     let evidenceItemNumber = 0;
     let evidenceClaimNumber = 0;
     const session = createSession();
+    const sessionVisible = options.sessionVisible !== false;
     const sources: SourceRepository & {
         create: ReturnType<typeof vi.fn<SourceRepository['create']>>;
     } = {
@@ -210,6 +284,13 @@ function createRepositories(options: { claim: Claim }): EvidenceRepositorySet & 
                 title,
             } satisfies Source;
         }),
+        listByIds: vi.fn(async () =>
+            Array.from(
+                new Map(
+                    (options.evidence ?? []).map((record) => [record.source.id, record.source]),
+                ).values(),
+            ),
+        ),
     };
     const evidenceItems: EvidenceItemRepository & {
         create: ReturnType<typeof vi.fn<EvidenceItemRepository['create']>>;
@@ -225,7 +306,16 @@ function createRepositories(options: { claim: Claim }): EvidenceRepositorySet & 
                 statement,
             } satisfies EvidenceItem;
         }),
-        listBySessionId: vi.fn(async () => []),
+        listBySessionId: vi.fn(async () =>
+            Array.from(
+                new Map(
+                    (options.evidence ?? []).map((record) => [
+                        record.evidenceItem.id,
+                        record.evidenceItem,
+                    ]),
+                ).values(),
+            ),
+        ),
     };
     const evidenceClaims: EvidenceClaimRepository & {
         create: ReturnType<typeof vi.fn<EvidenceClaimRepository['create']>>;
@@ -241,6 +331,9 @@ function createRepositories(options: { claim: Claim }): EvidenceRepositorySet & 
             } satisfies EvidenceClaim;
         }),
         createMany: vi.fn(async () => []),
+        listByEvidenceItemIds: vi.fn(async () =>
+            (options.evidence ?? []).map((record) => record.evidenceClaim),
+        ),
         listByClaimId: vi.fn(async () => []),
         listByEvidenceItemId: vi.fn(async () => []),
     };
@@ -249,7 +342,10 @@ function createRepositories(options: { claim: Claim }): EvidenceRepositorySet & 
         claims: { listByPitchId: vi.fn(async () => [options.claim]) },
         evidenceClaims,
         evidenceItems,
-        sessions: { findById: vi.fn(async () => session) },
+        sessions: {
+            findById: vi.fn(async () => (sessionVisible ? session : undefined)),
+            findByIdForUpdate: vi.fn(async () => (sessionVisible ? session : undefined)),
+        },
         sources,
     };
 }
@@ -302,6 +398,36 @@ function createCandidate(label: string): ResearchCandidate {
             retrievedAt: new Date('2026-01-02T03:04:05.000Z'),
             sourceUrl: `https://example.com/${label}`,
             title: `Example ${label} source`,
+        },
+    };
+}
+
+function createEvidenceRecord(): EvidenceRecord {
+    const createdAt = new Date('2026-01-03T03:04:05.000Z');
+    return {
+        evidenceClaim: {
+            claimId: 'claim-id',
+            createdAt,
+            evidenceItemId: 'evidence-item-existing',
+            id: 'evidence-claim-existing',
+            relationshipKind: 'supports',
+        },
+        evidenceItem: {
+            createdAt,
+            evidenceKind: 'fact',
+            id: 'evidence-item-existing',
+            sessionId: 'session-id',
+            sourceId: 'source-existing',
+            statement: 'Independent clinics report fewer missed appointments.',
+        },
+        source: {
+            contentChecksum: 'sha256:existing',
+            createdAt,
+            id: 'source-existing',
+            publisher: 'example.com',
+            retrievedAt: createdAt,
+            sourceUrl: 'https://example.com/existing',
+            title: 'Existing source',
         },
     };
 }

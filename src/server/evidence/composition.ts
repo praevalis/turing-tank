@@ -15,9 +15,10 @@ export interface EvidenceApplication {
 export function createEvidenceApplication(databaseUrl?: string): EvidenceApplication {
     const config = getServerConfig();
     const database = createDatabaseClient<EvidenceDatabase>(databaseUrl ?? config.DATABASE_URL);
+    const unitOfWork = new KyselyEvidenceUnitOfWork(database);
 
     return {
         close: () => database.destroy(),
-        service: new EvidenceService(new KyselyEvidenceUnitOfWork(database), getResearchGateway()),
+        service: new EvidenceService(unitOfWork, getResearchGateway()),
     };
 }

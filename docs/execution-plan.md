@@ -41,7 +41,7 @@ A work package is a major chunk of effort. A slice is a small, independently rev
 - [x] WP4.1 Establish source, evidence-item, and evidence-claim domain records, PostgreSQL persistence, session ownership, provenance constraints, and repository integration tests.
 - [x] WP4.2 Define the provider-neutral claim-scoped research capability, research scope/budget/retry policy, safe source metadata contract, and the approved first external lookup adapter boundary.
 - [x] WP4.3 Build the evidence acceptance service that validates lookup results, preserves support/challenge relationships to confirmed claims, exposes shared evidence to later session consumers, and leaves failed or insufficient research unverified.
-- [ ] WP4.4 Build authorized session-scoped evidence and research-status read contracts with deterministic recovery, idempotency, concurrency, and boundary tests for later investor and live-session workflows.
+- [x] WP4.4 Build authorized session-scoped evidence and research-status read contracts with deterministic recovery, idempotency, concurrency, and boundary tests for later investor and live-session workflows.
 
 ## Later Work Packages
 

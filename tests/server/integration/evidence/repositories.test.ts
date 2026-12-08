@@ -89,6 +89,12 @@ describe('evidence repositories integration', () => {
                     claimRelationships: [supportingRelationship, challengingRelationship],
                     evidenceItem,
                     evidenceItems: await evidenceItems.listBySessionId(prepared.session.id),
+                    evidenceRecords: {
+                        relationships: await evidenceClaims.listByEvidenceItemIds([
+                            evidenceItem.id,
+                        ]),
+                        sources: await sources.listByIds([source.id]),
+                    },
                     source,
                     storedRelationships: await evidenceClaims.listByEvidenceItemId(evidenceItem.id),
                     supportingRelationships: await evidenceClaims.listByEvidenceItemId(
@@ -128,6 +134,8 @@ describe('evidence repositories integration', () => {
         expect(result.supportingRelationships).toEqual([result.claimRelationships[0]]);
         expect(result.challengingClaimRelationships).toEqual([result.claimRelationships[1]]);
         expect(result.evidenceItems).toEqual([result.evidenceItem]);
+        expect(result.evidenceRecords.relationships).toEqual(result.claimRelationships);
+        expect(result.evidenceRecords.sources).toEqual([result.source]);
 
         for (const evidenceKind of ['estimate', 'opinion'] as const) {
             await context.evidenceUnitOfWork.run(owner.id, async ({ evidenceItems, sources }) => {

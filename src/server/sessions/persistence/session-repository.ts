@@ -69,6 +69,27 @@ export class KyselySessionRepository implements SessionRepository {
     }
 
     /**
+     * Finds and locks a session visible to the authenticated user.
+     *
+     * The lock is intended for short application-state commits and must not surround external
+     * model or research work.
+     *
+     * @param sessionId Session identifier.
+     * @returns The visible session, or undefined when it is inaccessible.
+     */
+    public async findByIdForUpdate(sessionId: string): Promise<Session | undefined> {
+        const row = await this.database
+            .withSchema('turing_app')
+            .selectFrom('sessions')
+            .selectAll()
+            .where('id', '=', sessionId)
+            .forUpdate()
+            .executeTakeFirst();
+
+        return row === undefined ? undefined : mapSession(row);
+    }
+
+    /**
      * Attaches a draft visible pitch while keeping the session in intake.
      *
      * @param sessionId Session identifier.

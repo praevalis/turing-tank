@@ -1,5 +1,5 @@
 import type { ClaimRepository } from '@/server/pitches/domain/repositories';
-import type { SessionRepository } from '@/server/sessions/domain/repositories';
+import type { Session } from '@/server/sessions/domain/entities';
 
 import type { EvidenceClaim, EvidenceItem, Source } from './entities';
 import type { EvidenceKind, EvidenceRelationshipKind } from './enums';
@@ -22,6 +22,14 @@ export interface SourceRepository {
         retrievedAt: Date,
         contentChecksum: string,
     ): Promise<Source>;
+
+    /**
+     * Lists provenance metadata for the supplied source identifiers.
+     *
+     * @param sourceIds Source identifiers.
+     * @returns Sources ordered by identifier.
+     */
+    listByIds(sourceIds: ReadonlyArray<string>): Promise<ReadonlyArray<Source>>;
 }
 
 export interface EvidenceItemRepository {
@@ -109,13 +117,41 @@ export interface EvidenceClaimRepository {
         claimId: string,
         relationshipKind?: EvidenceRelationshipKind,
     ): Promise<ReadonlyArray<EvidenceClaim>>;
+
+    /**
+     * Lists relationships for multiple evidence items.
+     *
+     * @param evidenceItemIds Evidence item identifiers.
+     * @returns Relationships ordered by creation time and identifier.
+     */
+    listByEvidenceItemIds(
+        evidenceItemIds: ReadonlyArray<string>,
+    ): Promise<ReadonlyArray<EvidenceClaim>>;
+}
+
+export interface EvidenceSessionRepository {
+    /**
+     * Finds a session visible to the authenticated user.
+     *
+     * @param sessionId Session identifier.
+     * @returns The visible session, or undefined when it is inaccessible.
+     */
+    findById(sessionId: string): Promise<Session | undefined>;
+
+    /**
+     * Locks a visible session for a short evidence acceptance transaction.
+     *
+     * @param sessionId Session identifier.
+     * @returns The visible session, or undefined when it is inaccessible.
+     */
+    findByIdForUpdate(sessionId: string): Promise<Session | undefined>;
 }
 
 export interface EvidenceRepositorySet {
     claims: Pick<ClaimRepository, 'listByPitchId'>;
     evidenceClaims: EvidenceClaimRepository;
     evidenceItems: EvidenceItemRepository;
-    sessions: Pick<SessionRepository, 'findById'>;
+    sessions: EvidenceSessionRepository;
     sources: SourceRepository;
 }
 
