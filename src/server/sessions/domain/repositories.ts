@@ -1,10 +1,25 @@
+import type { InvestorDefinitionRepository } from '@/server/investors/domain/repositories';
 import type {
     AssetRepository,
     ClaimRepository,
     PitchRepository,
 } from '@/server/pitches/domain/repositories';
 
-import type { Session } from './entities';
+import type { Session, SessionInvestorDefinition } from './entities';
+
+export interface SessionInvestorDefinitionRepository {
+    /**
+     * Pins selected investor revisions to one session.
+     *
+     * @param sessionId Session receiving the panel membership records.
+     * @param investorDefinitionIds Investor definition identifiers to pin.
+     * @returns The number of created membership records.
+     */
+    createMany(sessionId: string, investorDefinitionIds: ReadonlyArray<string>): Promise<number>;
+
+    /** Reads the panel membership records for one owner-visible session. */
+    listBySessionId(sessionId: string): Promise<ReadonlyArray<SessionInvestorDefinition>>;
+}
 
 export interface SessionRepository {
     /**
@@ -60,7 +75,11 @@ export interface SessionUnitOfWork {
      */
     run<Result>(
         userId: string,
-        operation: (repositories: { sessions: SessionRepository }) => Promise<Result>,
+        operation: (repositories: {
+            investorDefinitions: InvestorDefinitionRepository;
+            sessionInvestorDefinitions: SessionInvestorDefinitionRepository;
+            sessions: SessionRepository;
+        }) => Promise<Result>,
     ): Promise<Result>;
 }
 

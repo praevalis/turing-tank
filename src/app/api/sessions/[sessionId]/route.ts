@@ -5,7 +5,7 @@ import { createErrorResponse } from '@/app/api/error-response';
 import { createSessionsApplication } from '@/server/sessions/composition';
 import { SessionNotFoundError } from '@/server/sessions/domain/errors';
 
-import { toSessionResponse } from '../session-dtos';
+import { toSessionPanelResponse } from '../session-dtos';
 
 interface SessionRouteContext {
     params: Promise<{ sessionId: string }>;
@@ -22,12 +22,12 @@ export async function GET(
         try {
             const { sessionId } = await params;
             application = createSessionsApplication();
-            const session = await application.service.get(user.id, sessionId);
-            if (session === undefined) {
+            const result = await application.service.get(user.id, sessionId);
+            if (result === undefined) {
                 throw new SessionNotFoundError();
             }
 
-            return NextResponse.json({ data: toSessionResponse(session) });
+            return NextResponse.json({ data: toSessionPanelResponse(result) });
         } catch (error: unknown) {
             return createErrorResponse(error);
         } finally {

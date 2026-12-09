@@ -17,7 +17,10 @@ import {
 } from '@/server/sessions/composition';
 import { SessionNotFoundError } from '@/server/sessions/domain/errors';
 
-import { toSessionResponse } from '../../session-dtos';
+import {
+    toSessionResponse,
+    toSessionPanelResponse,
+} from '../../session-dtos';
 
 interface SessionPitchRouteContext {
     params: Promise<{ sessionId: string }>;
@@ -69,18 +72,21 @@ export async function GET(
         try {
             const { sessionId } = await params;
             sessionsApplication = createSessionsApplication();
-            const session = await sessionsApplication.service.get(user.id, sessionId);
-            if (session === undefined) {
+            const result = await sessionsApplication.service.get(user.id, sessionId);
+            if (result === undefined) {
                 throw new SessionNotFoundError();
             }
-            if (session.pitchId === null) {
+            if (result.session.pitchId === null) {
                 return NextResponse.json({
-                    data: { pitch: null, session: toSessionResponse(session) },
+                    data: { pitch: null, session: toSessionPanelResponse(result) },
                 });
             }
 
             pitchesApplication = createPitchesApplication();
-            const review = await pitchesApplication.service.getReview(user.id, session.pitchId);
+            const review = await pitchesApplication.service.getReview(
+                user.id,
+                result.session.pitchId,
+            );
             if (review === undefined) {
                 throw new PitchNotFoundError();
             }
@@ -88,7 +94,7 @@ export async function GET(
             return NextResponse.json({
                 data: {
                     pitch: toPitchResponse(review.pitch, review.asset),
-                    session: toSessionResponse(session),
+                    session: toSessionPanelResponse(result),
                 },
             });
         } catch (error: unknown) {

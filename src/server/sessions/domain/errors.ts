@@ -1,5 +1,13 @@
 import { TuringError } from '@/server/platform/errors';
 
+export class SessionPanelSelectionInvalidError extends TuringError {
+    public constructor() {
+        super('session_panel_selection_invalid', 'The investor panel selection is invalid.', {
+            kind: 'invalid_input',
+        });
+    }
+}
+
 export class SessionNotFoundError extends TuringError {
     public constructor() {
         super('session_not_found', 'The session could not be found.', {

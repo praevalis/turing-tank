@@ -1,8 +1,15 @@
+import type { InvestorDefinitionRepository } from '@/server/investors/domain/repositories';
+import { KyselyInvestorDefinitionRepository } from '@/server/investors/persistence/investor-definition-repository';
 import { runInAuthenticatedTransaction } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
-import type { SessionRepository, SessionUnitOfWork } from '@/server/sessions/domain/repositories';
+import type {
+    SessionInvestorDefinitionRepository,
+    SessionRepository,
+    SessionUnitOfWork,
+} from '@/server/sessions/domain/repositories';
 
 import type { SessionsDatabase } from './database';
+import { KyselySessionInvestorDefinitionRepository } from './session-investor-definition-repository';
 import { KyselySessionRepository } from './session-repository';
 
 /** Composes session repositories over one authenticated database transaction. */
@@ -22,10 +29,20 @@ export class KyselySessionUnitOfWork implements SessionUnitOfWork {
      */
     public async run<Result>(
         userId: string,
-        operation: (repositories: { sessions: SessionRepository }) => Promise<Result>,
+        operation: (repositories: {
+            investorDefinitions: InvestorDefinitionRepository;
+            sessionInvestorDefinitions: SessionInvestorDefinitionRepository;
+            sessions: SessionRepository;
+        }) => Promise<Result>,
     ): Promise<Result> {
         return runInAuthenticatedTransaction(this.database, userId, async (transaction) =>
-            operation({ sessions: new KyselySessionRepository(transaction) }),
+            operation({
+                investorDefinitions: new KyselyInvestorDefinitionRepository(transaction),
+                sessionInvestorDefinitions: new KyselySessionInvestorDefinitionRepository(
+                    transaction,
+                ),
+                sessions: new KyselySessionRepository(transaction),
+            }),
         );
     }
 }

@@ -1,3 +1,4 @@
+import type { InvestorPublicProfile } from '@/server/investors/application/investor-service';
 import type { Session } from '@/server/sessions/domain/entities';
 
 export interface SessionResponse {
@@ -22,5 +23,20 @@ export function toSessionResponse(session: Session): SessionResponse {
         completedAt: session.completedAt?.toISOString() ?? null,
         createdAt: session.createdAt.toISOString(),
         updatedAt: session.updatedAt.toISOString(),
+    };
+}
+
+export interface SessionPanelResponse extends SessionResponse {
+    investorPanel: ReadonlyArray<InvestorPublicProfile>;
+}
+
+/** Converts a session and its pinned investor panel into an API response. */
+export function toSessionPanelResponse(result: {
+    session: Session;
+    investorPanel: ReadonlyArray<InvestorPublicProfile>;
+}): SessionPanelResponse {
+    return {
+        ...toSessionResponse(result.session),
+        investorPanel: result.investorPanel,
     };
 }

@@ -43,11 +43,19 @@ A work package is a major chunk of effort. A slice is a small, independently rev
 - [x] WP4.3 Build the evidence acceptance service that validates lookup results, preserves support/challenge relationships to confirmed claims, exposes shared evidence to later session consumers, and leaves failed or insufficient research unverified.
 - [x] WP4.4 Build authorized session-scoped evidence and research-status read contracts with deterministic recovery, idempotency, concurrency, and boundary tests for later investor and live-session workflows.
 
+## WP5: Investor Definitions and Agent Capabilities
+
+- [x] WP5.1 Establish the revisioned investor registry, extensible panel-selection contract, session panel persistence, initial panel selection, public-profile reads, and persistence invariants.
+- [ ] WP5.2 Establish provider-native model tool calling and the bounded capability runtime, including permissions, budgets, retries, persona-owned tools, neutral shared tools, and failure isolation.
+- [ ] WP5.3 Establish the shared investor execution kernel: typed investor contracts, execution context and proposal schemas, reusable investor subgraph template, bounded research/evidence tool, and common test fixtures.
+- [ ] WP5.4 Build the market-and-growth investor module with its private behavior contract, prompts, evidence standards, interaction policy, persona-specific tools, and differentiated subgraph behavior.
+- [ ] WP5.5 Build the product-technology-and-defensibility investor module with its private behavior contract, prompts, evidence standards, interaction policy, persona-specific tools, and differentiated subgraph behavior.
+- [ ] WP5.6 Build the fundamentals-capital-and-execution investor module with its private behavior contract, prompts, evidence standards, interaction policy, persona-specific tools, and differentiated subgraph behavior.
+
 ## Later Work Packages
 
-The following work packages define the implementation scope. Their slices will be added when each package is prepared for execution. WP3 establishes only the session bootstrap and intake handoff needed for pitch preparation; full live session orchestration remains in WP6.
+The following work packages define the implementation scope. Their slices will be added when each package is prepared for execution. WP3 establishes only the session bootstrap and intake handoff needed for pitch preparation; WP5 establishes investor execution capabilities but leaves full live session orchestration to WP6.
 
-- WP5: Investor definitions and agent capabilities.
 - WP6: Session orchestration and live interaction.
 - WP7: Negotiation and offers.
 - WP8: Reports, replay, and founder review.

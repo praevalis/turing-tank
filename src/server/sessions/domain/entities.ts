@@ -11,3 +11,10 @@ export interface Session {
     createdAt: Date;
     updatedAt: Date;
 }
+
+export interface SessionInvestorDefinition {
+    id: string;
+    sessionId: string;
+    investorDefinitionId: string;
+    createdAt: Date;
+}

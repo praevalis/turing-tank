@@ -4,7 +4,7 @@ import { runAuthenticatedApiRequest } from '@/app/api/authenticated-request';
 import { createErrorResponse } from '@/app/api/error-response';
 import { createSessionsApplication } from '@/server/sessions/composition';
 
-import { toSessionResponse } from './session-dtos';
+import { toSessionPanelResponse } from './session-dtos';
 
 /** Starts an authenticated session in intake state. */
 export async function POST(request: NextRequest): Promise<Response> {
@@ -13,8 +13,11 @@ export async function POST(request: NextRequest): Promise<Response> {
 
         try {
             application = createSessionsApplication();
-            const session = await application.service.start(user.id);
-            return NextResponse.json({ data: toSessionResponse(session) }, { status: 201 });
+            const result = await application.service.start(user.id);
+            return NextResponse.json(
+                { data: toSessionPanelResponse(result) },
+                { status: 201 },
+            );
         } catch (error: unknown) {
             return createErrorResponse(error);
         } finally {

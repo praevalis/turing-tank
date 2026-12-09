@@ -8,6 +8,7 @@ import type { PitchesDatabase } from '@/server/pitches/persistence/database';
 import { KyselyPitchUnitOfWork } from '@/server/pitches/persistence/unit-of-work';
 import { createDatabaseClient } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
+import { SessionService } from '@/server/sessions/application/session-service';
 import type { SessionsDatabase } from '@/server/sessions/persistence/database';
 import { KyselySessionUnitOfWork } from '@/server/sessions/persistence/session-unit-of-work';
 import { startTestDatabase, stopTestDatabase, type TestDatabase } from '@tests/fixtures/postgres';
@@ -93,6 +94,33 @@ describe('session repositories integration', () => {
                 sessions.findById(session.id),
             ),
         ).resolves.toBeUndefined();
+    });
+
+    it('pins the initial investor panel when a session starts', async () => {
+        const context = getContext();
+        const owner = await createUser('panel-owner');
+        const service = new SessionService(context.sessionsUnitOfWork);
+
+        const result = await service.start(owner.id);
+
+        expect(result.investorPanel.map((profile) => profile.investorKey)).toEqual(
+            expect.arrayContaining([
+                'market-and-growth',
+                'product-technology-and-defensibility',
+                'capital-and-execution',
+            ]),
+        );
+        await expect(service.get(owner.id, result.session.id)).resolves.toMatchObject({
+            investorPanel: expect.arrayContaining([
+                expect.objectContaining({ investorKey: 'market-and-growth', revision: 1 }),
+                expect.objectContaining({
+                    investorKey: 'product-technology-and-defensibility',
+                    revision: 1,
+                }),
+                expect.objectContaining({ investorKey: 'capital-and-execution', revision: 1 }),
+            ]),
+            session: expect.objectContaining({ id: result.session.id }),
+        });
     });
 
     async function createUser(label: string): Promise<{ id: string }> {

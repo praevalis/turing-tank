@@ -13,3 +13,10 @@ export interface SessionsTable {
     created_at: Generated<Date>;
     updated_at: Generated<Date>;
 }
+
+export interface SessionInvestorDefinitionsTable {
+    id: string;
+    session_id: string;
+    investor_definition_id: string;
+    created_at: Generated<Date>;
+}
