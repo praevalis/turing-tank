@@ -1,6 +1,13 @@
 export { InvestorSubgraph } from './investor-subgraph';
 export { createInvestorTool } from './investor-tool';
 export {
+    formatInvestorClaims,
+    formatInvestorConversation,
+    formatInvestorEvidence,
+    formatInvestorPitch,
+    formatPromptBullets,
+} from './prompt-context';
+export {
     InvestorExecutionConfigurationError,
     InvestorExecutionLimitError,
     InvestorKeyMismatchError,

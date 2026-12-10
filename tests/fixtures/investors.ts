@@ -40,7 +40,7 @@ export function createInvestorContext(
         conversation: [],
         evidence: [],
         investorDefinitionId: 'investor-definition-id',
-        investorKey: 'market_growth',
+        investorKey: 'market-and-growth',
         investorRevision: 1,
         phase: 'investigation',
         pitch: {
@@ -61,7 +61,7 @@ export function createInvestor(overrides: Partial<Investor> = {}): Investor {
             new SystemMessage('You are a fair and skeptical investor.'),
             new HumanMessage('Assess the supplied founder context.'),
         ],
-        key: 'market_growth',
+        key: 'market-and-growth',
         tools: [],
         ...overrides,
     };
