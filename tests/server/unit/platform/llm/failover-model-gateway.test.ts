@@ -36,6 +36,79 @@ describe('failover model gateway', () => {
         expect(client.generate).toHaveBeenCalledWith(modelRequest, expect.any(AbortSignal));
     });
 
+    it('returns provider-neutral tool calls from one bounded model step', async () => {
+        const client = createModelClient('primary');
+        client.capabilities.mockReturnValue({
+            structuredOutput: true,
+            streaming: false,
+            toolCalling: true,
+        });
+        client.generateToolStep.mockResolvedValue({
+            model: 'example-model',
+            toolCalls: [{ id: 'call-1', name: 'lookup_claim', arguments: { claimId: 'claim-1' } }],
+            usage: modelResponse.usage,
+            value: undefined,
+        });
+        const gateway = new FailoverModelGateway([client], gatewayOptions, createModelLogger());
+        const request = {
+            ...modelInvocation,
+            tools: [
+                {
+                    description: 'Looks up one claim.',
+                    input: modelRequest.output,
+                    name: 'lookup_claim',
+                },
+            ],
+        };
+
+        await expect(gateway.invokeToolStep(request)).resolves.toMatchObject({
+            clientId: 'primary',
+            toolCalls: [{ id: 'call-1', name: 'lookup_claim', arguments: { claimId: 'claim-1' } }],
+            value: undefined,
+        });
+        expect(client.generateToolStep).toHaveBeenCalledWith(
+            expect.objectContaining({ tools: request.tools }),
+            expect.any(AbortSignal),
+        );
+    });
+
+    it('skips clients without native tool calling and uses a compatible backup', async () => {
+        const unsupported = createModelClient('unsupported');
+        const backup = createModelClient('backup', 'backup-provider', 'backup-model');
+        unsupported.capabilities.mockReturnValue({
+            structuredOutput: true,
+            streaming: false,
+            toolCalling: false,
+        });
+        backup.capabilities.mockReturnValue({
+            structuredOutput: true,
+            streaming: false,
+            toolCalling: true,
+        });
+        const gateway = new FailoverModelGateway(
+            [unsupported, backup],
+            { ...gatewayOptions, maxAttempts: 1 },
+            createModelLogger(),
+        );
+        const request = {
+            ...modelInvocation,
+            tools: [
+                {
+                    description: 'Looks up one claim.',
+                    input: modelRequest.output,
+                    name: 'lookup_claim',
+                },
+            ],
+        };
+
+        await expect(gateway.invokeToolStep(request)).resolves.toMatchObject({
+            clientId: 'backup',
+            value: modelAnswer,
+        });
+        expect(unsupported.generateToolStep).not.toHaveBeenCalled();
+        expect(backup.generateToolStep).toHaveBeenCalledTimes(1);
+    });
+
     it('tries the next configured key and provider after a rate limit', async () => {
         const primary = createModelClient('primary');
         const backup = createModelClient('backup', 'backup-provider', 'backup-model');

@@ -42,5 +42,8 @@ function createGateway(value: unknown): ModelGateway {
             usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
             value: request.output.parse(value),
         })),
+        invokeToolStep: vi.fn(async () => {
+            throw new Error('Tool calling is not used by claim recognition.');
+        }),
     };
 }

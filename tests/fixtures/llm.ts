@@ -5,6 +5,7 @@ import type {
     ModelGatewayOptions,
     ModelRequest,
     ModelResponse,
+    ModelToolResponse,
     StructuredModelRequest,
 } from '@/server/platform/llm/types';
 
@@ -68,6 +69,15 @@ export function createModelClient(id: string, provider = 'example', model = 'exa
             toolCalling: false,
         })),
         generate: vi.fn<ModelClient['generate']>(async () => ({ ...modelResponse, model })),
+        generateToolStep: vi.fn<ModelClient['generateToolStep']>(
+            async () =>
+                ({
+                    model,
+                    toolCalls: [],
+                    usage: modelResponse.usage,
+                    value: modelResponse.value,
+                }) satisfies ModelToolResponse,
+        ),
     };
 }
 

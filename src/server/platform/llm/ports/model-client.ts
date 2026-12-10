@@ -1,6 +1,11 @@
-import type { ModelCapabilities, ModelRequest, ModelResponse } from '../types';
+import type {
+    ModelCapabilities,
+    ModelRequest,
+    ModelResponse,
+    ModelToolResponse,
+    ToolCallingModelRequest,
+} from '../types';
 
-// TODO: Add explicit contracts for streaming and tool execution when implementing those capabilities.
 /** A configured provider client for single-request model generation. */
 export interface ModelClient {
     readonly id: string;
@@ -24,4 +29,17 @@ export interface ModelClient {
      * @throws {ModelAttemptError} On a normalized provider failure with available safe metadata.
      */
     generate(request: ModelRequest, signal: AbortSignal): Promise<ModelResponse>;
+
+    /**
+     * Performs one provider-native tool-calling step without retries.
+     *
+     * @param request Provider-neutral messages, tools, and final output definition.
+     * @param signal Cancellation covering transport and response-body consumption.
+     * @returns A final structured value or provider-native tool calls in neutral form.
+     * @throws {ModelAttemptError} On a normalized provider failure.
+     */
+    generateToolStep(
+        request: ToolCallingModelRequest,
+        signal: AbortSignal,
+    ): Promise<ModelToolResponse>;
 }

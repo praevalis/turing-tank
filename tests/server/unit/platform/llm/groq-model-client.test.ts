@@ -21,6 +21,74 @@ function createGroqResponse(
 }
 
 describe('Groq model client', () => {
+    it('maps native tool calls into the provider-neutral contract', async () => {
+        const fetcher = vi.fn<typeof fetch>(async () =>
+            Response.json({
+                model,
+                choices: [
+                    {
+                        finish_reason: 'tool_calls',
+                        message: {
+                            content: null,
+                            refusal: null,
+                            tool_calls: [
+                                {
+                                    id: 'call-1',
+                                    type: 'function',
+                                    function: {
+                                        name: 'lookup_claim',
+                                        arguments: '{"claimId":"claim-1"}',
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                ],
+                usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+            }),
+        );
+        const request = {
+            ...modelRequest,
+            tools: [
+                {
+                    description: 'Looks up a claim.',
+                    input: modelRequest.output,
+                    name: 'lookup_claim',
+                },
+            ],
+        };
+
+        const result = await new GroqModelClient(
+            'groq-test',
+            model,
+            'private-key',
+            fetcher,
+        ).generateToolStep(request, new AbortController().signal);
+
+        expect(result).toEqual({
+            model,
+            toolCalls: [{ id: 'call-1', name: 'lookup_claim', arguments: { claimId: 'claim-1' } }],
+            usage: expectedUsage,
+            value: undefined,
+        });
+
+        const body: unknown = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body));
+        expect(body).toMatchObject({
+            model,
+            tools: [
+                {
+                    type: 'function',
+                    function: {
+                        name: 'lookup_claim',
+                        description: 'Looks up a claim.',
+                        parameters: modelRequest.output.jsonSchema,
+                    },
+                },
+            ],
+            tool_choice: 'auto',
+        });
+    });
+
     it('sends a configured model ID without an application allowlist', async () => {
         const configuredModel = 'provider/new-model';
         const fetcher = vi.fn<typeof fetch>(async () =>

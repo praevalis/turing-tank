@@ -7,7 +7,9 @@ import type {
     ModelFailureReason,
     ModelRequest,
     ModelResponse,
+    ModelToolResponse,
     ModelUsage,
+    ToolCallingModelRequest,
 } from '../types';
 
 const groqUsageReadSchema = z.object({
@@ -31,6 +33,34 @@ const groqResponseReadSchema = z.object({
         .length(1),
 });
 
+const groqToolResponseReadSchema = z.object({
+    model: z.string().min(1),
+    choices: z
+        .array(
+            z.object({
+                finish_reason: z.string(),
+                message: z.object({
+                    content: z.string().nullable(),
+                    refusal: z.string().nullish(),
+                    tool_calls: z
+                        .array(
+                            z.object({
+                                id: z.string().min(1),
+                                type: z.literal('function'),
+                                function: z.object({
+                                    name: z.string().min(1),
+                                    arguments: z.string(),
+                                }),
+                            }),
+                        )
+                        .optional(),
+                }),
+            }),
+        )
+        .length(1),
+    usage: groqUsageReadSchema,
+});
+
 /** Adapts one configured Groq client to the provider-neutral model request contract. */
 export class GroqModelClient implements ModelClient {
     public readonly provider = 'groq';
@@ -48,9 +78,7 @@ export class GroqModelClient implements ModelClient {
      * @returns The operations implemented by this adapter.
      */
     public capabilities(): ModelCapabilities {
-        // TODO: Implement streaming and tool-calling contracts before enabling these flags.
-        // Groq supports both; false reflects the adapter's current implementation.
-        return { structuredOutput: true, streaming: false, toolCalling: false };
+        return { structuredOutput: true, streaming: false, toolCalling: true };
     }
 
     /**
@@ -98,6 +126,64 @@ export class GroqModelClient implements ModelClient {
         }
 
         return this.readResponse(response, signal);
+    }
+
+    /**
+     * Performs one native Groq tool-calling step and normalizes either tool calls or final JSON.
+     *
+     * @param request Provider-neutral tool request.
+     * @param signal Cancellation covering transport and response-body consumption.
+     * @returns Neutral tool calls or a parsed final value with usage.
+     * @throws {ModelAttemptError} On a normalized transport, refusal, or protocol failure.
+     */
+    public async generateToolStep(
+        request: ToolCallingModelRequest,
+        signal: AbortSignal,
+    ): Promise<ModelToolResponse> {
+        const body = JSON.stringify({
+            model: this.model,
+            messages: request.messages.map(toGroqMessage),
+            max_completion_tokens: request.maxOutputTokens,
+            stream: false,
+            tools: request.tools.map((tool) => ({
+                type: 'function',
+                function: {
+                    name: tool.name,
+                    description: tool.description,
+                    parameters: tool.input.jsonSchema,
+                },
+            })),
+            tool_choice: 'auto',
+            response_format: {
+                type: 'json_schema',
+                json_schema: {
+                    name: request.output.name,
+                    strict: true,
+                    schema: request.output.jsonSchema,
+                },
+            },
+        });
+        let response: Response;
+
+        try {
+            response = await this.fetcher('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${this.apiKey}`,
+                    'Content-Type': 'application/json',
+                },
+                body,
+                signal,
+            });
+        } catch {
+            throw new ModelAttemptError(signal.aborted ? 'timeout' : 'unavailable');
+        }
+
+        if (!response.ok) {
+            await this.rejectResponse(response);
+        }
+
+        return this.readToolResponse(response, signal);
     }
 
     /** Preserves HTTP classification even when discarding its unread error body fails. */
@@ -175,6 +261,73 @@ export class GroqModelClient implements ModelClient {
         return { value, model: parsedResponse.data.model, usage };
     }
 
+    /** Parses a native tool response without exposing the provider envelope. */
+    private async readToolResponse(
+        response: Response,
+        signal: AbortSignal,
+    ): Promise<ModelToolResponse> {
+        const body = await this.readJsonBody(response, signal);
+        const parsedResponse = groqToolResponseReadSchema.safeParse(body);
+
+        if (!parsedResponse.success) {
+            throw new ModelAttemptError('invalid_response');
+        }
+
+        const [choice] = parsedResponse.data.choices;
+        const usage: ModelUsage = {
+            inputTokens: parsedResponse.data.usage.prompt_tokens,
+            outputTokens: parsedResponse.data.usage.completion_tokens,
+            totalTokens: parsedResponse.data.usage.total_tokens,
+        };
+
+        if (
+            choice === undefined ||
+            parsedResponse.data.model !== this.model ||
+            choice.message.refusal ||
+            choice.finish_reason === 'content_filter'
+        ) {
+            throw new ModelAttemptError('rejected', { usage });
+        }
+
+        const toolCalls = choice.message.tool_calls ?? [];
+
+        if (toolCalls.length > 0) {
+            if (choice.finish_reason !== 'tool_calls' && choice.finish_reason !== 'stop') {
+                throw new ModelAttemptError('invalid_response', { usage });
+            }
+
+            try {
+                return {
+                    model: parsedResponse.data.model,
+                    toolCalls: toolCalls.map((toolCall) => ({
+                        arguments: JSON.parse(toolCall.function.arguments),
+                        id: toolCall.id,
+                        name: toolCall.function.name,
+                    })),
+                    usage,
+                    value: undefined,
+                };
+            } catch {
+                throw new ModelAttemptError('invalid_response', { usage });
+            }
+        }
+
+        if (choice.finish_reason !== 'stop' || choice.message.content === null) {
+            throw new ModelAttemptError('invalid_response', { usage });
+        }
+
+        try {
+            return {
+                model: parsedResponse.data.model,
+                toolCalls: [],
+                usage,
+                value: JSON.parse(choice.message.content),
+            };
+        } catch {
+            throw new ModelAttemptError('invalid_response', { usage });
+        }
+    }
+
     /** Sanitizes only response-body I/O and JSON errors, which may contain private output. */
     private async readJsonBody(response: Response, signal: AbortSignal): Promise<unknown> {
         try {
@@ -191,6 +344,33 @@ export class GroqModelClient implements ModelClient {
             throw new ModelAttemptError('unavailable');
         }
     }
+}
+
+function toGroqMessage(message: ModelRequest['messages'][number]): Record<string, unknown> {
+    if (message.role === 'tool') {
+        return {
+            content: message.content,
+            role: 'tool',
+            tool_call_id: message.toolCallId,
+        };
+    }
+
+    if (message.role === 'assistant' && message.toolCalls !== undefined) {
+        return {
+            content: message.content,
+            role: 'assistant',
+            tool_calls: message.toolCalls.map((toolCall) => ({
+                function: {
+                    arguments: JSON.stringify(toolCall.arguments),
+                    name: toolCall.name,
+                },
+                id: toolCall.id,
+                type: 'function',
+            })),
+        };
+    }
+
+    return { content: message.content, role: message.role };
 }
 
 /** Accepts Retry-After seconds or HTTP dates; invalid headers use the gateway's default cooldown. */

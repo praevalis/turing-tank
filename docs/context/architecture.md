@@ -32,7 +32,7 @@ LangGraph.js runs as a library inside the Node.js server. It provides the graph 
 
 Each investor runs through a reusable graph template. The template receives one concrete implementation of the investor contract, so the workflow shape is shared while the thesis and behavior remain distinct. An investor implementation can use LangGraph features inside its own workflow when those features help it reason or use tools.
 
-Each investor has an independent module that owns its prompts, policy, evidence standards, interaction style, and tools that only that investor uses. A tool shared by multiple investors belongs in a neutral capability module instead. This keeps an investor's reasoning resources together without duplicating genuinely shared capabilities.
+Each investor has an independent module that owns its prompts, policy, evidence standards, interaction style, and tools that only that investor uses. A tool shared by multiple investors belongs in a neutral tool module instead. The shared investor graph composes an explicit tool set for each investor so ownership is decided by application composition rather than inferred by a generic runtime.
 
 Investor objects do not keep mutable session state in their instances. The workflow passes them the context they need and receives a typed proposal. An investor owns its policy and reasoning resources, but it does not own the session's accepted facts or the overall sequence of the rehearsal.
 
@@ -46,7 +46,7 @@ Pitch and investor modules use the application-owned `ModelGateway` port and own
 
 Clients normalize transport and protocol failures. The gateway owns deadline and output-validation failures, records safe attempt metadata once, and stops on unexpected internal faults instead of treating them as temporary provider failures. Attribution and valid usage remain available when a response fails. Environment configuration, provider responses, and model-generated output are validated at their external boundaries; typed internal calls are not parsed again. Prompts, raw response bodies, credentials, and private exception details are excluded from errors and logs. An internal provider change must preserve investor identity, accepted session state, and deterministic deal rules.
 
-Investor modules and neutral capability modules define the tools they own. A neutral tool runtime executes both kinds of tools through typed contracts. It checks permissions, inputs, research scope, time limits, retries, and budget, while tool results return with source information.
+Investor modules and neutral tool modules define typed tools. The reusable investor subgraph uses LangGraph's tool-routing and tool-execution nodes to coordinate model steps and tool calls. Application-owned tool handlers and gateways validate inputs, enforce research scope, apply safe retry policy, and return source-backed results; the application still owns authorization, domain budgets, proposal validation, and accepted state.
 
 The runtime boundary does not make the application the owner of every tool. It supplies the cross-cutting controls that protect the session and the founder's data. Tool-specific behavior, prompts, schemas, and provider integrations remain with the module that owns the tool.
 
