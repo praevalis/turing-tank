@@ -6,16 +6,15 @@ import {
     formatInvestorEvidence,
     formatInvestorPitch,
     formatPromptBullets,
+    type InvestorBehavior,
     type InvestorExecutionContext,
-} from '../execution';
-
-import type { MarketAndGrowthBehavior } from './behavior';
+} from '@/server/investors/execution';
 
 /** Builds the market-and-growth investor's private model messages. */
 export class MarketAndGrowthPromptBuilder {
-    private readonly behavior: MarketAndGrowthBehavior;
+    private readonly behavior: InvestorBehavior;
 
-    public constructor(behavior: MarketAndGrowthBehavior) {
+    public constructor(behavior: InvestorBehavior) {
         this.behavior = behavior;
     }
 

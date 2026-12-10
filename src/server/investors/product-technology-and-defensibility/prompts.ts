@@ -6,16 +6,15 @@ import {
     formatInvestorEvidence,
     formatInvestorPitch,
     formatPromptBullets,
+    type InvestorBehavior,
     type InvestorExecutionContext,
-} from '../execution';
-
-import type { ProductTechnologyAndDefensibilityBehavior } from './behavior';
+} from '@/server/investors/execution';
 
 /** Builds the product-technology-and-defensibility investor's private model messages. */
 export class ProductTechnologyAndDefensibilityPromptBuilder {
-    private readonly behavior: ProductTechnologyAndDefensibilityBehavior;
+    private readonly behavior: InvestorBehavior;
 
-    public constructor(behavior: ProductTechnologyAndDefensibilityBehavior) {
+    public constructor(behavior: InvestorBehavior) {
         this.behavior = behavior;
     }
 

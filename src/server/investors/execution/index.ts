@@ -1,5 +1,6 @@
 export { InvestorSubgraph } from './investor-subgraph';
 export { createInvestorTool } from './investor-tool';
+export type { InvestorBehavior } from './behavior';
 export {
     formatInvestorClaims,
     formatInvestorConversation,

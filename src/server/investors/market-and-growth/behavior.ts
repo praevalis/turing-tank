@@ -1,24 +1,7 @@
-export interface MarketAndGrowthBehavior {
-    blindSpots: ReadonlyArray<string>;
-    dealBreakers: ReadonlyArray<string>;
-    evidenceStandards: {
-        insufficient: ReadonlyArray<string>;
-        preferred: ReadonlyArray<string>;
-        required: ReadonlyArray<string>;
-    };
-    interactionPolicy: {
-        rules: ReadonlyArray<string>;
-        style: string;
-    };
-    positionChangeTriggers: ReadonlyArray<string>;
-    priorities: ReadonlyArray<string>;
-    recurringQuestions: ReadonlyArray<string>;
-    thesis: string;
-    uncertaintyTolerance: string;
-}
+import type { InvestorBehavior } from '@/server/investors/execution';
 
 /** Private policy used to guide the market-and-growth investor's execution. */
-export const marketAndGrowthBehavior: MarketAndGrowthBehavior = {
+export const marketAndGrowthBehavior: InvestorBehavior = {
     blindSpots: [
         'May overvalue visible demand signals and underweight operational complexity.',
         'May prefer a clear distribution story even when an unusual channel is strategically sound.',

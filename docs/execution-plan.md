@@ -50,7 +50,7 @@ A work package is a major chunk of effort. A slice is a small, independently rev
 - [x] WP5.3 Establish the shared investor execution kernel: typed investor contracts, execution context and proposal schemas, reusable investor subgraph template, bounded research/evidence tool, and common test fixtures.
 - [x] WP5.4 Build the market-and-growth investor module with its private behavior contract, prompts, evidence standards, interaction policy, persona-specific tools, and differentiated subgraph behavior.
 - [x] WP5.5 Build the product-technology-and-defensibility investor module with its private behavior contract, prompts, evidence standards, interaction policy, persona-specific tools, and differentiated subgraph behavior.
-- [ ] WP5.6 Build the fundamentals-capital-and-execution investor module with its private behavior contract, prompts, evidence standards, interaction policy, persona-specific tools, and differentiated subgraph behavior.
+- [x] WP5.6 Build the fundamentals-capital-and-execution investor module with its private behavior contract, prompts, evidence standards, interaction policy, persona-specific tools, and differentiated subgraph behavior.
 
 ## Later Work Packages
 

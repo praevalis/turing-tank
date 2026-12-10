@@ -1,15 +1,15 @@
 import { z } from 'zod';
 
-import { createInvestorTool, type InvestorTool } from '../../execution';
+import { createInvestorTool, type InvestorTool } from '@/server/investors/execution';
 
 const maximumMarketSizeInput = 1_000_000;
 
 const calculateMarketSizeSchema = z.strictObject({
-    annualRevenuePerCustomer: z.number().finite().positive().max(maximumMarketSizeInput),
+    annualRevenuePerCustomer: z.number().check(z.positive(), z.lte(maximumMarketSizeInput)),
     currencyCode: z.string().regex(/^[A-Z]{3}$/),
-    obtainableCustomerPercentage: z.number().finite().min(0).max(100),
-    serviceableCustomerPercentage: z.number().finite().min(0).max(100),
-    totalPotentialCustomers: z.number().int().positive().max(maximumMarketSizeInput),
+    obtainableCustomerPercentage: z.number().check(z.gte(0), z.lte(100)),
+    serviceableCustomerPercentage: z.number().check(z.gte(0), z.lte(100)),
+    totalPotentialCustomers: z.int().check(z.positive(), z.lte(maximumMarketSizeInput)),
 });
 
 export interface MarketSizeCalculationInput {

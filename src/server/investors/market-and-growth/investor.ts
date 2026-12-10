@@ -1,6 +1,10 @@
 import type { BaseMessage } from '@langchain/core/messages';
 
-import type { Investor, InvestorExecutionContext, InvestorTool } from '../execution';
+import type {
+    Investor,
+    InvestorExecutionContext,
+    InvestorTool,
+} from '@/server/investors/execution';
 
 import { marketAndGrowthBehavior } from './behavior';
 import { MarketAndGrowthPromptBuilder } from './prompts';

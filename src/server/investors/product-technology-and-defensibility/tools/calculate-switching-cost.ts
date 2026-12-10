@@ -1,16 +1,16 @@
 import { z } from 'zod';
 
-import { createInvestorTool, type InvestorTool } from '../../execution';
+import { createInvestorTool, type InvestorTool } from '@/server/investors/execution';
 
 const maximumSwitchingCostInput = 1_000_000;
 
 const calculateSwitchingCostSchema = z.strictObject({
-    annualAlternativeCost: z.number().finite().positive().max(maximumSwitchingCostInput),
+    annualAlternativeCost: z.number().check(z.positive(), z.lte(maximumSwitchingCostInput)),
     currencyCode: z.string().regex(/^[A-Z]{3}$/),
-    dataMigrationCost: z.number().finite().min(0).max(maximumSwitchingCostInput),
-    downtimeCost: z.number().finite().min(0).max(maximumSwitchingCostInput),
-    migrationCost: z.number().finite().min(0).max(maximumSwitchingCostInput),
-    trainingCost: z.number().finite().min(0).max(maximumSwitchingCostInput),
+    dataMigrationCost: z.number().check(z.gte(0), z.lte(maximumSwitchingCostInput)),
+    downtimeCost: z.number().check(z.gte(0), z.lte(maximumSwitchingCostInput)),
+    migrationCost: z.number().check(z.gte(0), z.lte(maximumSwitchingCostInput)),
+    trainingCost: z.number().check(z.gte(0), z.lte(maximumSwitchingCostInput)),
 });
 
 export interface SwitchingCostCalculationInput {

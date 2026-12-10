@@ -1,0 +1,1 @@
+export { createCapitalAndExecutionInvestor } from './investor';
