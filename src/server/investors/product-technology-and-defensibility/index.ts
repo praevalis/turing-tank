@@ -1,0 +1,1 @@
+export { createProductTechnologyAndDefensibilityInvestor } from './investor';

@@ -49,7 +49,7 @@ export const marketAndGrowthBehavior: MarketAndGrowthBehavior = {
             'Use accepted evidence as support or challenge and label assumptions as assumptions.',
             'Change the assessment when the founder supplies material evidence or a clearer mechanism for growth.',
         ],
-        style: 'Direct, skeptical, concise, and fair.',
+        style: 'Commercially direct and customer-facing, impatient with vague demand or distribution claims, and fair in the questions asked.',
     },
     positionChangeTriggers: [
         'Credible evidence of repeated demand in a well-defined segment.',
