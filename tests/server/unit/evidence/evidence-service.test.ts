@@ -377,11 +377,14 @@ function createClaim(overrides: Partial<Claim> = {}): Claim {
 function createSession(): Session {
     const now = new Date('2026-01-01T00:00:00.000Z');
     return {
+        activeBudgetMs: BigInt(600_000),
         activeDurationMs: BigInt(0),
+        activeTimerStartedAt: null,
         completedAt: null,
         createdAt: now,
         id: 'session-id',
         pitchId: 'pitch-id',
+        revision: BigInt(0),
         startedAt: now,
         status: 'active',
         updatedAt: now,

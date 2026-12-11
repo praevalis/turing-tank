@@ -18,6 +18,12 @@ describe('server configuration', () => {
         expect(config.AUTH_SESSION_DURATION_SECONDS).toBe(2_592_000);
     });
 
+    it('defaults the active interaction budget to ten minutes', () => {
+        const config = parseServerConfig(databaseEnvironment);
+
+        expect(config.SESSION_ACTIVE_BUDGET_SECONDS).toBe(600);
+    });
+
     it('parses a configured authentication session duration', () => {
         const config = parseServerConfig({
             ...databaseEnvironment,
@@ -32,6 +38,15 @@ describe('server configuration', () => {
             parseServerConfig({
                 ...databaseEnvironment,
                 AUTH_SESSION_DURATION_SECONDS: '0',
+            }),
+        ).toThrow();
+    });
+
+    it('rejects a non-positive active interaction budget', () => {
+        expect(() =>
+            parseServerConfig({
+                ...databaseEnvironment,
+                SESSION_ACTIVE_BUDGET_SECONDS: '0',
             }),
         ).toThrow();
     });

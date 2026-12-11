@@ -6,7 +6,10 @@ import type { SessionUnitOfWork } from '@/server/sessions/domain/repositories';
 
 /** Coordinates authenticated session bootstrap and pitch attachment. */
 export class SessionService {
-    public constructor(private readonly unitOfWork: SessionUnitOfWork) {}
+    public constructor(
+        private readonly unitOfWork: SessionUnitOfWork,
+        private readonly activeBudgetMs = BigInt(600_000),
+    ) {}
 
     /**
      * Starts an intake session before a pitch has been selected.
@@ -30,7 +33,7 @@ export class SessionService {
                         : await investorDefinitions.findActiveByIds(investorDefinitionIds);
                 const expectedIds = investorDefinitionIds ?? definitions.map(({ id }) => id);
                 const selectedDefinitions = selectInvestorPanel(definitions, expectedIds);
-                const session = await sessions.create(userId);
+                const session = await sessions.create(userId, this.activeBudgetMs);
 
                 await sessionInvestorDefinitions.createMany(
                     session.id,

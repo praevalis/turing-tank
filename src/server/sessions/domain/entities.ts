@@ -1,4 +1,10 @@
-import type { SessionStatus } from './enums';
+import type {
+    SessionEventActorType,
+    SessionExecutionCompletionReason,
+    SessionExecutionRequestKind,
+    SessionExecutionStatus,
+    SessionStatus,
+} from './enums';
 
 export interface Session {
     id: string;
@@ -8,6 +14,9 @@ export interface Session {
     completedAt: Date | null;
     startedAt: Date | null;
     activeDurationMs: bigint;
+    activeBudgetMs: bigint;
+    activeTimerStartedAt: Date | null;
+    revision: bigint;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -17,4 +26,47 @@ export interface SessionInvestorDefinition {
     sessionId: string;
     investorDefinitionId: string;
     createdAt: Date;
+}
+
+export interface SessionEvent {
+    id: string;
+    sessionId: string;
+    actorId: string;
+    actorType: SessionEventActorType;
+    content: string | null;
+    createdAt: Date;
+}
+
+export interface PositionChange {
+    id: string;
+    sessionEventId: string;
+    previousPosition: string;
+    newPosition: string;
+    changeReason: string;
+    createdAt: Date;
+}
+
+export interface Decision {
+    id: string;
+    sessionEventId: string;
+    outcome: string;
+    rationale: string;
+    createdAt: Date;
+}
+
+export interface SessionExecution {
+    id: string;
+    revision: bigint;
+    requestKind: SessionExecutionRequestKind;
+    requestDigest: string;
+    idempotencyKey: string;
+    sessionId: string;
+    lastEventId: string | null;
+    completionReason: SessionExecutionCompletionReason | null;
+    status: SessionExecutionStatus;
+    errorCode: string | null;
+    startedAt: Date | null;
+    completedAt: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
 }

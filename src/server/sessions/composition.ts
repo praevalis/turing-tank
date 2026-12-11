@@ -28,7 +28,10 @@ export function createSessionsApplication(databaseUrl?: string): SessionsApplica
 
     return {
         close: () => database.destroy(),
-        service: new SessionService(new KyselySessionUnitOfWork(database)),
+        service: new SessionService(
+            new KyselySessionUnitOfWork(database),
+            BigInt(config.SESSION_ACTIVE_BUDGET_SECONDS * 1000),
+        ),
     };
 }
 

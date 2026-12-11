@@ -34,7 +34,7 @@ describe('session service', () => {
             ]),
             session,
         });
-        expect(sessions.create).toHaveBeenCalledWith('user-id');
+        expect(sessions.create).toHaveBeenCalledWith('user-id', BigInt(600_000));
         expect(sessionInvestorDefinitions.createMany).toHaveBeenCalledWith(
             'session-id',
             expect.arrayContaining(['investor-market', 'investor-product', 'investor-capital']),
@@ -73,6 +73,7 @@ describe('session service', () => {
             beginReview: vi.fn(async () => undefined),
             create: vi.fn(async () => createSession()),
             findById: vi.fn(async () => undefined),
+            updateActiveTimer: vi.fn(async () => undefined),
         };
         const service = new SessionService(createUnitOfWork(sessions));
 
@@ -84,11 +85,14 @@ describe('session service', () => {
 function createSession(): Session {
     const now = new Date('2026-01-01T00:00:00.000Z');
     return {
+        activeBudgetMs: BigInt(600_000),
         activeDurationMs: BigInt(0),
+        activeTimerStartedAt: null,
         completedAt: null,
         createdAt: now,
         id: 'session-id',
         pitchId: null,
+        revision: BigInt(0),
         startedAt: null,
         status: 'intake',
         updatedAt: now,
@@ -103,6 +107,7 @@ function createRepository(session: Session): SessionRepository {
         beginReview: vi.fn(async () => session),
         create: vi.fn(async () => session),
         findById: vi.fn(async () => session),
+        updateActiveTimer: vi.fn(async () => session),
     };
 }
 

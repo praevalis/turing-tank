@@ -1,6 +1,10 @@
 import type { Session } from './entities';
 import type { SessionStatus } from './enums';
-import { SessionStateConflictError } from './errors';
+import {
+    SessionEventInvalidError,
+    SessionStateConflictError,
+    SessionTimeBudgetExceededError,
+} from './errors';
 
 /**
  * Ensures a session can receive its first draft pitch.
@@ -63,4 +67,66 @@ export function assertSessionTransition(current: SessionStatus, next: SessionSta
     }
 
     throw new SessionStateConflictError();
+}
+
+/**
+ * Ensures that an active timer can be started for a session.
+ *
+ * @param session Session whose timer would start.
+ * @throws {SessionStateConflictError} When the session is not active.
+ * @throws {SessionTimeBudgetExceededError} When the fixed budget is exhausted.
+ */
+export function assertActiveTimerCanStart(session: Session): void {
+    if (session.status !== 'active') {
+        throw new SessionStateConflictError();
+    }
+    if (session.activeDurationMs >= session.activeBudgetMs) {
+        throw new SessionTimeBudgetExceededError();
+    }
+}
+
+/**
+ * Calculates capped active time at a timestamp without mutating the session.
+ *
+ * @param session Session active-time snapshot.
+ * @param now Timestamp at which the snapshot is evaluated.
+ * @returns Consumed active time capped at the session budget.
+ */
+export function calculateActiveDuration(session: Session, now: Date): bigint {
+    if (session.activeTimerStartedAt === null) {
+        return session.activeDurationMs;
+    }
+
+    const elapsedMilliseconds = BigInt(
+        Math.max(0, now.getTime() - session.activeTimerStartedAt.getTime()),
+    );
+    const calculatedDuration = session.activeDurationMs + elapsedMilliseconds;
+    return calculatedDuration > session.activeBudgetMs
+        ? session.activeBudgetMs
+        : calculatedDuration;
+}
+
+/**
+ * Validates the bounded content carried by a session event.
+ *
+ * @param content Optional event content.
+ * @throws {SessionEventInvalidError} When supplied content is empty or too long.
+ */
+export function assertSessionEventContent(content: string | null): void {
+    if (content !== null && (content.trim().length === 0 || content.trim().length > 10_000)) {
+        throw new SessionEventInvalidError();
+    }
+}
+
+/**
+ * Validates a dependent position or decision explanation.
+ *
+ * @param text Text to validate.
+ * @param maxLength Maximum permitted length.
+ * @throws {SessionEventInvalidError} When the text is empty or too long.
+ */
+export function assertSessionReason(text: string, maxLength = 4_000): void {
+    if (text.trim().length === 0 || text.trim().length > maxLength) {
+        throw new SessionEventInvalidError();
+    }
 }

@@ -35,3 +35,37 @@ export class SessionStateConflictError extends TuringError {
         });
     }
 }
+
+export class SessionEventInvalidError extends TuringError {
+    public constructor() {
+        super('session_event_invalid', 'The session event is invalid.', {
+            kind: 'invalid_input',
+        });
+    }
+}
+
+export class SessionExecutionConflictError extends TuringError {
+    public constructor() {
+        super('session_execution_conflict', 'The session execution is out of date.', {
+            kind: 'state_conflict',
+        });
+    }
+}
+
+export class SessionIdempotencyConflictError extends TuringError {
+    public constructor() {
+        super(
+            'session_idempotency_conflict',
+            'The idempotency key was already used for different input.',
+            { kind: 'state_conflict' },
+        );
+    }
+}
+
+export class SessionTimeBudgetExceededError extends TuringError {
+    public constructor() {
+        super('session_time_budget_exceeded', 'The session interaction budget is exhausted.', {
+            kind: 'state_conflict',
+        });
+    }
+}

@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto';
 
-import type { Selectable } from 'kysely';
+import { sql, type Selectable } from 'kysely';
 
 import type { Session } from '@/server/sessions/domain/entities';
+import type { SessionActiveTimerAction } from '@/server/sessions/domain/enums';
 import {
     SessionPitchNotReadyError,
     SessionStateConflictError,
 } from '@/server/sessions/domain/errors';
-import { assertSessionTransition } from '@/server/sessions/domain/lifecycle';
+import {
+    assertActiveTimerCanStart,
+    assertSessionTransition,
+} from '@/server/sessions/domain/lifecycle';
 import type { SessionRepository } from '@/server/sessions/domain/repositories';
 
 import type { SessionsDatabaseExecutor } from './database';
@@ -27,9 +31,14 @@ export class KyselySessionRepository implements SessionRepository {
      * Creates an intake session without selecting a pitch.
      *
      * @param userId User owning the session.
+     * @param activeBudgetMs Fixed active interaction budget for the session.
      * @returns The new intake session.
      */
-    public async create(userId: string): Promise<Session> {
+    public async create(userId: string, activeBudgetMs = BigInt(600_000)): Promise<Session> {
+        if (activeBudgetMs <= BigInt(0)) {
+            throw new SessionStateConflictError();
+        }
+
         const now = new Date();
         const row = await this.database
             .withSchema('turing_app')
@@ -38,7 +47,10 @@ export class KyselySessionRepository implements SessionRepository {
                 id: randomUUID(),
                 user_id: userId,
                 active_duration_ms: '0',
+                active_budget_ms: activeBudgetMs.toString(),
+                active_timer_started_at: null,
                 pitch_id: null,
+                revision: '0',
                 started_at: null,
                 completed_at: null,
                 status: 'intake',
@@ -134,10 +146,12 @@ export class KyselySessionRepository implements SessionRepository {
             .updateTable('sessions')
             .set({
                 pitch_id: pitchId,
+                revision: sql<string>`revision + 1`,
                 updated_at: new Date(),
             })
             .where('id', '=', sessionId)
             .where('status', '=', 'intake')
+            .where('revision', '=', session.revision.toString())
             .returningAll()
             .executeTakeFirst();
 
@@ -167,9 +181,14 @@ export class KyselySessionRepository implements SessionRepository {
         const row = await this.database
             .withSchema('turing_app')
             .updateTable('sessions')
-            .set({ status: 'review', updated_at: new Date() })
+            .set({
+                revision: sql<string>`revision + 1`,
+                status: 'review',
+                updated_at: new Date(),
+            })
             .where('id', '=', sessionId)
             .where('status', '=', 'intake')
+            .where('revision', '=', session.revision.toString())
             .returningAll()
             .executeTakeFirst();
 
@@ -220,12 +239,83 @@ export class KyselySessionRepository implements SessionRepository {
             .updateTable('sessions')
             .set({
                 pitch_id: pitchId,
+                revision: sql<string>`revision + 1`,
                 started_at: new Date(),
                 status: 'active',
                 updated_at: new Date(),
             })
             .where('id', '=', sessionId)
             .where('status', '=', 'review')
+            .where('revision', '=', session.revision.toString())
+            .returningAll()
+            .executeTakeFirst();
+
+        return row === undefined ? undefined : mapSession(row);
+    }
+
+    /**
+     * Starts or pauses the active interaction timer inside a short locked commit.
+     *
+     * @param sessionId Session identifier.
+     * @param expectedRevision Revision read before the commit.
+     * @param action Timer action to apply.
+     * @returns The updated or already-idempotent session, or undefined when stale or hidden.
+     */
+    public async updateActiveTimer(
+        sessionId: string,
+        expectedRevision: bigint,
+        action: SessionActiveTimerAction,
+    ): Promise<Session | undefined> {
+        const session = await this.findByIdForUpdate(sessionId);
+        if (session === undefined || session.revision !== expectedRevision) {
+            return undefined;
+        }
+
+        if (session.status !== 'active') {
+            throw new SessionStateConflictError();
+        }
+
+        if (action === 'start') {
+            if (session.activeTimerStartedAt !== null) {
+                return session;
+            }
+
+            assertActiveTimerCanStart(session);
+            const row = await this.database
+                .withSchema('turing_app')
+                .updateTable('sessions')
+                .set({
+                    active_timer_started_at: sql<Date>`clock_timestamp()`,
+                    revision: sql<string>`revision + 1`,
+                    updated_at: sql<Date>`clock_timestamp()`,
+                })
+                .where('id', '=', sessionId)
+                .where('revision', '=', expectedRevision.toString())
+                .returningAll()
+                .executeTakeFirst();
+
+            return row === undefined ? undefined : mapSession(row);
+        }
+
+        if (session.activeTimerStartedAt === null) {
+            return session;
+        }
+
+        const row = await this.database
+            .withSchema('turing_app')
+            .updateTable('sessions')
+            .set({
+                active_duration_ms: sql<string>`LEAST(
+                    active_duration_ms
+                    + FLOOR(EXTRACT(EPOCH FROM (clock_timestamp() - active_timer_started_at)) * 1000)::bigint,
+                    active_budget_ms
+                )`,
+                active_timer_started_at: null,
+                revision: sql<string>`revision + 1`,
+                updated_at: sql<Date>`clock_timestamp()`,
+            })
+            .where('id', '=', sessionId)
+            .where('revision', '=', expectedRevision.toString())
             .returningAll()
             .executeTakeFirst();
 
@@ -239,6 +329,9 @@ function mapSession(row: SessionRow): Session {
         userId: row.user_id,
         pitchId: row.pitch_id,
         activeDurationMs: BigInt(row.active_duration_ms),
+        activeBudgetMs: BigInt(row.active_budget_ms),
+        activeTimerStartedAt: row.active_timer_started_at,
+        revision: BigInt(row.revision),
         status: row.status,
         startedAt: row.started_at,
         completedAt: row.completed_at,

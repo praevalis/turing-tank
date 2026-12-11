@@ -9,7 +9,9 @@ import { KyselyPitchUnitOfWork } from '@/server/pitches/persistence/unit-of-work
 import { createDatabaseClient } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
 import { SessionService } from '@/server/sessions/application/session-service';
+import { SessionIdempotencyConflictError } from '@/server/sessions/domain/errors';
 import type { SessionsDatabase } from '@/server/sessions/persistence/database';
+import { KyselySessionLiveInteractionUnitOfWork } from '@/server/sessions/persistence/live-interaction-unit-of-work';
 import { KyselySessionUnitOfWork } from '@/server/sessions/persistence/session-unit-of-work';
 import { startTestDatabase, stopTestDatabase, type TestDatabase } from '@tests/fixtures/postgres';
 
@@ -20,6 +22,7 @@ describe('session repositories integration', () => {
     let sessionsDatabase: DatabaseConnection<SessionsDatabase> | undefined;
     let identityUnitOfWork: KyselyIdentityUnitOfWork | undefined;
     let pitchesUnitOfWork: KyselyPitchUnitOfWork | undefined;
+    let liveInteractionUnitOfWork: KyselySessionLiveInteractionUnitOfWork | undefined;
     let sessionsUnitOfWork: KyselySessionUnitOfWork | undefined;
 
     beforeAll(async () => {
@@ -30,6 +33,7 @@ describe('session repositories integration', () => {
         sessionsDatabase = createDatabaseClient<SessionsDatabase>(startedDatabase.applicationUrl);
         identityUnitOfWork = new KyselyIdentityUnitOfWork(identityDatabase);
         pitchesUnitOfWork = new KyselyPitchUnitOfWork(pitchesDatabase);
+        liveInteractionUnitOfWork = new KyselySessionLiveInteractionUnitOfWork(sessionsDatabase);
         sessionsUnitOfWork = new KyselySessionUnitOfWork(sessionsDatabase);
     }, 120_000);
 
@@ -123,6 +127,147 @@ describe('session repositories integration', () => {
         });
     });
 
+    it('persists live interaction state with idempotency and active-time accounting', async () => {
+        const context = getContext();
+        const owner = await createUser('live-interaction-owner');
+        const prepared = await createActiveSession(owner.id, 'live-interaction');
+        const activeSession = prepared.session;
+
+        const started = await context.liveInteractionUnitOfWork.run(owner.id, ({ sessions }) =>
+            sessions.updateActiveTimer(activeSession.id, activeSession.revision, 'start'),
+        );
+        if (started === undefined) {
+            throw new Error('The live interaction timer did not start.');
+        }
+
+        const paused = await context.liveInteractionUnitOfWork.run(owner.id, ({ sessions }) =>
+            sessions.updateActiveTimer(activeSession.id, started.revision, 'pause'),
+        );
+        if (paused === undefined) {
+            throw new Error('The live interaction timer did not pause.');
+        }
+
+        expect(paused.activeDurationMs).toBeGreaterThanOrEqual(BigInt(0));
+        expect(paused.activeDurationMs).toBeLessThanOrEqual(paused.activeBudgetMs);
+        expect(paused).toMatchObject({
+            activeTimerStartedAt: null,
+            revision: activeSession.revision + BigInt(2),
+        });
+
+        const persisted = await context.liveInteractionUnitOfWork.run(
+            owner.id,
+            async ({ decisions, events, executions, positionChanges }) => {
+                const founderEvent = await events.create({
+                    actorId: owner.id,
+                    actorType: 'founder',
+                    content: 'The founder described the customer evidence.',
+                    sessionId: activeSession.id,
+                });
+                const investorEvent = await events.create({
+                    actorId: prepared.investorId,
+                    actorType: 'investor',
+                    content: 'The investor challenged the retention claim.',
+                    sessionId: activeSession.id,
+                });
+                if (founderEvent === undefined || investorEvent === undefined) {
+                    throw new Error('The live interaction events were not persisted.');
+                }
+
+                const positionChange = await positionChanges.create({
+                    changeReason: 'The founder supplied a stronger retention explanation.',
+                    newPosition: 'interested',
+                    previousPosition: 'uncertain',
+                    sessionEventId: investorEvent.id,
+                });
+                const decision = await decisions.create({
+                    outcome: 'interested',
+                    rationale: "The evidence met the investor's current threshold.",
+                    sessionEventId: founderEvent.id,
+                });
+                const firstExecution = await executions.createOrReuse({
+                    idempotencyKey: 'live-command-1',
+                    requestDigest: 'sha256:request-1',
+                    requestKind: 'founder_response',
+                    sessionId: activeSession.id,
+                });
+                if (firstExecution === undefined) {
+                    throw new Error('The live interaction execution was not created.');
+                }
+                const reusedExecution = await executions.createOrReuse({
+                    idempotencyKey: 'live-command-1',
+                    requestDigest: 'sha256:request-1',
+                    requestKind: 'founder_response',
+                    sessionId: activeSession.id,
+                });
+                const runningExecution = await executions.updateStatus({
+                    expectedRevision: firstExecution.execution.revision,
+                    executionId: firstExecution.execution.id,
+                    status: 'running',
+                });
+                if (runningExecution === undefined) {
+                    throw new Error('The live interaction execution did not start.');
+                }
+                const completedExecution = await executions.updateStatus({
+                    completionReason: 'time_expired',
+                    expectedRevision: runningExecution.revision,
+                    executionId: runningExecution.id,
+                    status: 'completed',
+                });
+                const staleUpdate = await executions.updateStatus({
+                    expectedRevision: firstExecution.execution.revision,
+                    executionId: firstExecution.execution.id,
+                    status: 'completed',
+                });
+
+                return {
+                    decision,
+                    firstExecution,
+                    founderEvent,
+                    investorEvent,
+                    positionChange,
+                    reusedExecution,
+                    completedExecution,
+                    runningExecution,
+                    staleUpdate,
+                };
+            },
+        );
+
+        expect(persisted.founderEvent.content).toContain('customer evidence');
+        expect(persisted.positionChange).toMatchObject({ newPosition: 'interested' });
+        expect(persisted.decision).toMatchObject({ outcome: 'interested' });
+        expect(persisted.firstExecution.reused).toBe(false);
+        expect(persisted.reusedExecution).toMatchObject({ reused: true });
+        expect(persisted.runningExecution).toMatchObject({
+            status: 'running',
+            revision: BigInt(1),
+        });
+        expect(persisted.completedExecution).toMatchObject({
+            completionReason: 'time_expired',
+            status: 'completed',
+            revision: BigInt(2),
+        });
+        expect(persisted.staleUpdate).toBeUndefined();
+
+        await expect(
+            context.liveInteractionUnitOfWork.run(owner.id, ({ executions }) =>
+                executions.createOrReuse({
+                    idempotencyKey: 'live-command-1',
+                    requestDigest: 'sha256:different-request',
+                    requestKind: 'founder_response',
+                    sessionId: activeSession.id,
+                }),
+            ),
+        ).rejects.toBeInstanceOf(SessionIdempotencyConflictError);
+
+        const otherUser = await createUser('live-interaction-other');
+        await expect(
+            context.liveInteractionUnitOfWork.run(otherUser.id, ({ events }) =>
+                events.listBySessionId(activeSession.id),
+            ),
+        ).resolves.toEqual([]);
+    });
+
     async function createUser(label: string): Promise<{ id: string }> {
         const context = getContext();
         const email = `${label}-${randomUUID()}@example.com`;
@@ -133,8 +278,39 @@ describe('session repositories integration', () => {
         return { id: user.id };
     }
 
+    async function createActiveSession(userId: string, label: string) {
+        const context = getContext();
+        const pitch = await context.pitchesUnitOfWork.run(userId, ({ pitches }) =>
+            pitches.create(userId, `${label} pitch`, '100000', 'USD', 'Validate demand'),
+        );
+        const sessionService = new SessionService(context.sessionsUnitOfWork, BigInt(10_000));
+        const started = await sessionService.start(userId);
+        const session = started.session;
+        await context.sessionsUnitOfWork.run(userId, ({ sessions }) =>
+            sessions.attachDraftPitch(session.id, pitch.id),
+        );
+        await context.sessionsUnitOfWork.run(userId, ({ sessions }) =>
+            sessions.beginReview(session.id),
+        );
+        await context.pitchesUnitOfWork.run(userId, ({ pitches }) => pitches.verify(pitch.id));
+        const activeSession = await context.sessionsUnitOfWork.run(userId, ({ sessions }) =>
+            sessions.activate(session.id, pitch.id),
+        );
+        if (activeSession === undefined) {
+            throw new Error('The live interaction session was not activated.');
+        }
+
+        const investor = started.investorPanel[0];
+        if (investor === undefined) {
+            throw new Error('The live interaction investor panel was not selected.');
+        }
+
+        return { investorId: investor.id, session: activeSession };
+    }
+
     function getContext(): {
         identityUnitOfWork: KyselyIdentityUnitOfWork;
+        liveInteractionUnitOfWork: KyselySessionLiveInteractionUnitOfWork;
         pitchesDatabase: DatabaseConnection<PitchesDatabase>;
         pitchesUnitOfWork: KyselyPitchUnitOfWork;
         sessionsDatabase: DatabaseConnection<SessionsDatabase>;
@@ -145,6 +321,7 @@ describe('session repositories integration', () => {
             pitchesDatabase === undefined ||
             sessionsDatabase === undefined ||
             identityUnitOfWork === undefined ||
+            liveInteractionUnitOfWork === undefined ||
             pitchesUnitOfWork === undefined ||
             sessionsUnitOfWork === undefined
         ) {
@@ -153,6 +330,7 @@ describe('session repositories integration', () => {
 
         return {
             identityUnitOfWork,
+            liveInteractionUnitOfWork,
             pitchesDatabase,
             pitchesUnitOfWork,
             sessionsDatabase,

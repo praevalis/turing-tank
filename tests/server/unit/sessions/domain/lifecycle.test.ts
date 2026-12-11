@@ -55,11 +55,14 @@ describe('session lifecycle', () => {
 function createSession(overrides: Partial<Session> = {}): Session {
     const now = new Date('2026-01-01T00:00:00.000Z');
     return {
+        activeBudgetMs: BigInt(600_000),
         activeDurationMs: BigInt(0),
+        activeTimerStartedAt: null,
         completedAt: null,
         createdAt: now,
         id: 'session-id',
         pitchId: null,
+        revision: BigInt(0),
         startedAt: null,
         status: 'intake',
         updatedAt: now,

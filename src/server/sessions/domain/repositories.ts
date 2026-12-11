@@ -5,7 +5,21 @@ import type {
     PitchRepository,
 } from '@/server/pitches/domain/repositories';
 
-import type { Session, SessionInvestorDefinition } from './entities';
+import type {
+    Decision,
+    PositionChange,
+    Session,
+    SessionEvent,
+    SessionExecution,
+    SessionInvestorDefinition,
+} from './entities';
+import type {
+    SessionActiveTimerAction,
+    SessionEventActorType,
+    SessionExecutionCompletionReason,
+    SessionExecutionRequestKind,
+    SessionExecutionStatus,
+} from './enums';
 
 export interface SessionInvestorDefinitionRepository {
     /**
@@ -28,7 +42,7 @@ export interface SessionRepository {
      * @param userId User owning the session.
      * @returns The new session.
      */
-    create(userId: string): Promise<Session>;
+    create(userId: string, activeBudgetMs?: bigint): Promise<Session>;
 
     /**
      * Finds a session visible to the authenticated user.
@@ -63,6 +77,85 @@ export interface SessionRepository {
      * @returns The activated session, or undefined when the session or pitch is not visible.
      */
     activate(sessionId: string, pitchId: string): Promise<Session | undefined>;
+
+    /**
+     * Starts or pauses the active interaction timer using optimistic concurrency.
+     *
+     * @param sessionId Session identifier.
+     * @param expectedRevision Revision read before the short commit.
+     * @param action Timer action to apply.
+     * @returns The updated session, or undefined when the revision is stale or the session is hidden.
+     */
+    updateActiveTimer(
+        sessionId: string,
+        expectedRevision: bigint,
+        action: SessionActiveTimerAction,
+    ): Promise<Session | undefined>;
+}
+
+export interface SessionEventRepository {
+    /** Persists one append-only event for a visible session. */
+    create(input: {
+        actorId: string;
+        actorType: SessionEventActorType;
+        content: string | null;
+        sessionId: string;
+    }): Promise<SessionEvent | undefined>;
+
+    /** Lists session events in deterministic chronological order. */
+    listBySessionId(sessionId: string): Promise<ReadonlyArray<SessionEvent>>;
+}
+
+export interface PositionChangeRepository {
+    /** Persists one position change attached to a visible session event. */
+    create(input: {
+        changeReason: string;
+        newPosition: string;
+        previousPosition: string;
+        sessionEventId: string;
+    }): Promise<PositionChange | undefined>;
+
+    /** Lists position changes for the supplied session events. */
+    listBySessionEventIds(
+        sessionEventIds: ReadonlyArray<string>,
+    ): Promise<ReadonlyArray<PositionChange>>;
+}
+
+export interface DecisionRepository {
+    /** Persists one decision attached to a visible session event. */
+    create(input: {
+        outcome: string;
+        rationale: string;
+        sessionEventId: string;
+    }): Promise<Decision | undefined>;
+
+    /** Lists decisions for the supplied session events. */
+    listBySessionEventIds(sessionEventIds: ReadonlyArray<string>): Promise<ReadonlyArray<Decision>>;
+}
+
+export interface SessionExecutionRepository {
+    /** Creates an execution or returns the existing execution for a matching idempotency key. */
+    createOrReuse(input: {
+        idempotencyKey: string;
+        requestDigest: string;
+        requestKind: SessionExecutionRequestKind;
+        sessionId: string;
+    }): Promise<{ execution: SessionExecution; reused: boolean } | undefined>;
+
+    /** Finds one execution visible to the authenticated user. */
+    findById(executionId: string): Promise<SessionExecution | undefined>;
+
+    /** Updates execution status with optimistic concurrency. */
+    updateStatus(input: {
+        completionReason?: SessionExecutionCompletionReason | null;
+        completedAt?: Date | null;
+        errorCode?: string | null;
+        expectedRevision: bigint;
+        executionId: string;
+        lastEventId?: string | null;
+        startedAt?: Date | null;
+        status: SessionExecutionStatus;
+    }): Promise<SessionExecution | undefined>;
 }
 
 export interface SessionUnitOfWork {
@@ -97,6 +190,20 @@ export interface SessionIntakeUnitOfWork {
             assets: AssetRepository;
             claims: ClaimRepository;
             pitches: PitchRepository;
+            sessions: SessionRepository;
+        }) => Promise<Result>,
+    ): Promise<Result>;
+}
+
+export interface SessionLiveInteractionUnitOfWork {
+    /** Runs live-interaction persistence inside one authenticated transaction. */
+    run<Result>(
+        userId: string,
+        operation: (repositories: {
+            decisions: DecisionRepository;
+            events: SessionEventRepository;
+            executions: SessionExecutionRepository;
+            positionChanges: PositionChangeRepository;
             sessions: SessionRepository;
         }) => Promise<Result>,
     ): Promise<Result>;

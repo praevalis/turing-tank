@@ -178,6 +178,7 @@ function createService(options: {
         beginReview: vi.fn(async () => reviewSession),
         create: vi.fn(async () => session),
         findById: vi.fn(async () => (options.attached === true ? attachedSession : session)),
+        updateActiveTimer: vi.fn(async () => session),
     };
     const assets: AssetRepository = {
         findById: vi.fn(async () => asset),
@@ -246,11 +247,14 @@ function createExtractorThatFails(): DeckTextExtractor {
 function createSession(overrides: Partial<Session> = {}): Session {
     const now = new Date('2026-01-01T00:00:00.000Z');
     return {
+        activeBudgetMs: BigInt(600_000),
         activeDurationMs: BigInt(0),
+        activeTimerStartedAt: null,
         completedAt: null,
         createdAt: now,
         id: 'session-id',
         pitchId: null,
+        revision: BigInt(0),
         startedAt: null,
         status: 'intake',
         updatedAt: now,

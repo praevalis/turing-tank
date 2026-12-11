@@ -52,11 +52,19 @@ A work package is a major chunk of effort. A slice is a small, independently rev
 - [x] WP5.5 Build the product-technology-and-defensibility investor module with its private behavior contract, prompts, evidence standards, interaction policy, persona-specific tools, and differentiated subgraph behavior.
 - [x] WP5.6 Build the fundamentals-capital-and-execution investor module with its private behavior contract, prompts, evidence standards, interaction policy, persona-specific tools, and differentiated subgraph behavior.
 
+## WP6: Session Orchestration and Live Interaction
+
+- [x] WP6.1 Establish live interaction state and persistence for session events, position changes, decisions, execution status, idempotency, concurrency, and active-duration accounting.
+- [ ] WP6.2 Establish the investor-to-session orchestration contract for position, confidence, anchor challenges, follow-ups, bounded research candidates, and validated execution outcomes.
+- [ ] WP6.3 Build the checkpointed session orchestration graph for parallel investigation, shared evidence, deterministic anchor selection, fixed questioning order, and recoverable execution.
+- [ ] WP6.4 Build questioning commands and the application commit boundary for starting interaction, submitting founder responses, retrying work, and resuming interrupted execution.
+- [ ] WP6.5 Build reconnectable progress transport and a configurable fixed active-time budget that pauses during preparation, provider waits, recovery, and retries.
+- [ ] WP6.6 Build the live questioning room with persisted conversation events, investor handoff, active timing, streaming status, reconnect, retry, and accessible failure states.
+
 ## Later Work Packages
 
 The following work packages define the implementation scope. Their slices will be added when each package is prepared for execution. WP3 establishes only the session bootstrap and intake handoff needed for pitch preparation; WP5 establishes investor execution capabilities but leaves full live session orchestration to WP6.
 
-- WP6: Session orchestration and live interaction.
 - WP7: Negotiation and offers.
 - WP8: Reports, replay, and founder review.
 - WP9: Verification and deployment.

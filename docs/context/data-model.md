@@ -84,6 +84,9 @@ erDiagram
         timestamptz started_at
         timestamptz completed_at
         bigint active_duration_ms
+        bigint active_budget_ms
+        timestamptz active_timer_started_at
+        bigint revision
         timestamptz created_at
         timestamptz updated_at
     }
@@ -96,6 +99,24 @@ erDiagram
     USER ||--o{ SESSION : owns
     PITCH ||--o{ SESSION : selected_for
     SESSION ||--o{ SESSION_INVESTOR_DEFINITION : includes
+
+    SESSION_EXECUTION {
+        uuid id PK
+        uuid session_id FK
+        text request_kind
+        text idempotency_key
+        text request_digest
+        text status
+        text completion_reason
+        text error_code
+        uuid last_event_id FK
+        bigint revision
+        timestamptz started_at
+        timestamptz completed_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    SESSION ||--o{ SESSION_EXECUTION : runs
 
     INVESTOR_DEFINITION {
         uuid id PK
@@ -144,7 +165,7 @@ erDiagram
         uuid session_id FK
         text actor_type
         uuid actor_id
-        text text
+        text content
         timestamptz created_at
     }
     POSITION_CHANGE {
@@ -271,7 +292,9 @@ A pitch starts as a `draft` while the system proposes claims from transient sour
 
 ## Sessions and Investors
 
-`Session` is the durable record of one rehearsal. It belongs to one user and stores lifecycle and active-time information for the rehearsal. A session may begin in `intake` with a null `pitch_id`, remain in `intake` while its draft pitch is progressively populated, move to `review` after claim recognition completes, and become `active` only after founder confirmation.
+`Session` is the durable record of one rehearsal. It belongs to one user and stores lifecycle, concurrency, and active-time information for the rehearsal. `active_budget_ms` is copied from configuration when the session is created, so later configuration changes do not alter an existing rehearsal. `active_duration_ms` records consumed interaction time, while `active_timer_started_at` is set only while founder and investor interaction is active. Timer timestamps and elapsed-time calculations use PostgreSQL's clock so multiple application instances share one authority. Preparation, provider work, recovery, and retries leave that timer paused. `revision` is incremented by state-changing application commits for optimistic concurrency.
+
+A session may begin in `intake` with a null `pitch_id`, remain in `intake` while its draft pitch is progressively populated, move to `review` after claim recognition completes, and become `active` only after founder confirmation.
 
 The session panel is represented by `session_investor_definitions`. This is a physical join table rather than a separate domain entity. It contains three distinct UUID references to `InvestorDefinition`. It stores membership only. Runtime questioning and negotiation order are not persisted in the panel membership record.
 
@@ -289,13 +312,15 @@ Failed searches and raw provider responses are not durable domain records. Only 
 
 ## Session Events and Reasoning
 
-`SessionEvent` is the chronological record of one meaningful exchange in a session. It stores the session, an actor reference, optional text, and its creation time. `actor_type` identifies whether `actor_id` refers to a user or an investor definition. The actor reference is a typed UUID reference. Events are ordered by their creation time rather than by a separate conversation or turn model.
+`SessionEvent` is the chronological record of one meaningful exchange in a session. It stores the session, an actor reference, optional content, and its creation time. `actor_type` identifies whether `actor_id` refers to a user or an investor definition. The actor reference is a typed UUID reference. Events are ordered by their creation time rather than by a separate conversation or turn model.
 
 `PositionChange` is a dependent detail of a session event. It records an investor's previous position, new position, and reason for changing. The reason can be a founder's argument, external evidence, or the investor's own assessment. A position change does not require an evidence record.
 
 `Decision` is a dependent detail of a session event. It records an investor's final outcome and rationale. It is separate from a position change because an investor can change position during questioning without reaching a final decision.
 
-The event text and dependent details together preserve the exchange. The model does not introduce separate question, answer, statement, message, or turn entities.
+The event content and dependent details together preserve the exchange. The model does not introduce separate question, answer, statement, message, or turn entities.
+
+`SessionExecution` records an application-owned live-interaction command and its recoverable status. Its idempotency key and request digest make retrying the same command safe and reject reuse of a key for different input. A completed execution has a machine-readable completion reason such as `decisions_reached` or `time_expired`; the reason is set by application state transitions, not generated by an LLM. It is separate from LangGraph checkpoints, which contain workflow execution state but do not replace accepted application state. An execution may reference the latest committed session event for stream replay and recovery.
 
 ## Offers and Negotiation
 
