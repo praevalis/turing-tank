@@ -6,7 +6,11 @@ import { productTechnologyAndDefensibilityBehavior } from '@/server/investors/pr
 import { ProductTechnologyAndDefensibilityInvestor } from '@/server/investors/product-technology-and-defensibility/investor';
 import { ProductTechnologyAndDefensibilityPromptBuilder } from '@/server/investors/product-technology-and-defensibility/prompts';
 import { calculateSwitchingCost } from '@/server/investors/product-technology-and-defensibility/tools/calculate-switching-cost';
-import { createInvestorContext, createModelGateway } from '@tests/fixtures/investors';
+import {
+    createInvestorContext,
+    createInvestorProposal,
+    createModelGateway,
+} from '@tests/fixtures/investors';
 
 describe('product-technology-and-defensibility investor', () => {
     it('exposes the canonical investor contract and persona-specific tool', () => {
@@ -98,13 +102,16 @@ describe('product-technology-and-defensibility investor', () => {
                 provider: 'example',
                 toolCalls: [],
                 usage: { inputTokens: 20, outputTokens: 10, totalTokens: 30 },
-                value: {
-                    rationale:
-                        'The explicit replacement-cost assumptions support further analysis.',
-                    requestedAction: { type: 'continue_analysis' as const },
-                    summary: 'Switching friction can be assessed from explicit assumptions.',
-                    supportingEvidence: [],
-                },
+                value: createInvestorProposal({
+                    assessment: {
+                        confidence: 0.6,
+                        currentPosition: 'interested' as const,
+                        rationale:
+                            'The explicit replacement-cost assumptions support further analysis.',
+                        summary: 'Switching friction can be assessed from explicit assumptions.',
+                        supportingEvidence: [],
+                    },
+                }),
             });
 
         const graph = new InvestorSubgraph({
@@ -117,7 +124,7 @@ describe('product-technology-and-defensibility investor', () => {
             { userId: 'user-id' },
         );
 
-        expect(result.requestedAction).toEqual({ type: 'continue_analysis' });
+        expect(result.assessment.currentPosition).toBe('interested');
         expect(modelGateway.invokeToolStepMock).toHaveBeenCalledTimes(2);
         expect(modelGateway.invokeToolStepMock.mock.calls[1]?.[0].messages.at(-1)).toEqual(
             expect.objectContaining({

@@ -176,7 +176,7 @@ describe('session repositories integration', () => {
                 const positionChange = await positionChanges.create({
                     changeReason: 'The founder supplied a stronger retention explanation.',
                     newPosition: 'interested',
-                    previousPosition: 'uncertain',
+                    previousPosition: 'pass',
                     sessionEventId: investorEvent.id,
                 });
                 const decision = await decisions.create({

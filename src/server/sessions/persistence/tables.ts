@@ -1,5 +1,6 @@
 import type { Generated } from 'kysely';
 
+import type { InvestorPosition } from '@/server/investors/domain/enums';
 import type {
     SessionEventActorType,
     SessionExecutionCompletionReason,
@@ -42,8 +43,8 @@ export interface SessionEventsTable {
 export interface PositionChangesTable {
     id: string;
     session_event_id: string;
-    previous_position: string;
-    new_position: string;
+    previous_position: InvestorPosition;
+    new_position: InvestorPosition;
     change_reason: string;
     created_at: Generated<Date>;
 }
@@ -51,7 +52,7 @@ export interface PositionChangesTable {
 export interface DecisionsTable {
     id: string;
     session_event_id: string;
-    outcome: string;
+    outcome: InvestorPosition;
     rationale: string;
     created_at: Generated<Date>;
 }

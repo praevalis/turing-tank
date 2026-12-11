@@ -6,7 +6,11 @@ import { CapitalAndExecutionInvestor } from '@/server/investors/capital-and-exec
 import { CapitalAndExecutionPromptBuilder } from '@/server/investors/capital-and-execution/prompts';
 import { calculateRunway } from '@/server/investors/capital-and-execution/tools/calculate-runway';
 import { InvestorSubgraph } from '@/server/investors/execution';
-import { createInvestorContext, createModelGateway } from '@tests/fixtures/investors';
+import {
+    createInvestorContext,
+    createInvestorProposal,
+    createModelGateway,
+} from '@tests/fixtures/investors';
 
 describe('capital-and-execution investor', () => {
     it('exposes the canonical investor contract and persona-specific tool', () => {
@@ -89,12 +93,16 @@ describe('capital-and-execution investor', () => {
                 provider: 'example',
                 toolCalls: [],
                 usage: { inputTokens: 20, outputTokens: 10, totalTokens: 30 },
-                value: {
-                    rationale: 'The runway calculation connects capital to continued operation.',
-                    requestedAction: { type: 'continue_analysis' as const },
-                    summary: 'Runway can be assessed from explicit operating assumptions.',
-                    supportingEvidence: [],
-                },
+                value: createInvestorProposal({
+                    assessment: {
+                        confidence: 0.6,
+                        currentPosition: 'interested' as const,
+                        rationale:
+                            'The runway calculation connects capital to continued operation.',
+                        summary: 'Runway can be assessed from explicit operating assumptions.',
+                        supportingEvidence: [],
+                    },
+                }),
             });
 
         const graph = new InvestorSubgraph({
@@ -107,7 +115,7 @@ describe('capital-and-execution investor', () => {
             { userId: 'user-id' },
         );
 
-        expect(result.requestedAction).toEqual({ type: 'continue_analysis' });
+        expect(result.assessment.currentPosition).toBe('interested');
         expect(modelGateway.invokeToolStepMock).toHaveBeenCalledTimes(2);
         expect(modelGateway.invokeToolStepMock.mock.calls[1]?.[0].messages.at(-1)).toEqual(
             expect.objectContaining({

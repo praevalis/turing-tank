@@ -6,7 +6,11 @@ import { marketAndGrowthBehavior } from '@/server/investors/market-and-growth/be
 import { MarketAndGrowthInvestor } from '@/server/investors/market-and-growth/investor';
 import { MarketAndGrowthPromptBuilder } from '@/server/investors/market-and-growth/prompts';
 import { calculateMarketSize } from '@/server/investors/market-and-growth/tools/calculate-market-size';
-import { createInvestorContext, createModelGateway } from '@tests/fixtures/investors';
+import {
+    createInvestorContext,
+    createInvestorProposal,
+    createModelGateway,
+} from '@tests/fixtures/investors';
 
 describe('market-and-growth investor', () => {
     it('exposes the canonical investor contract and market-specific tool', () => {
@@ -90,12 +94,16 @@ describe('market-and-growth investor', () => {
                 provider: 'example',
                 toolCalls: [],
                 usage: { inputTokens: 20, outputTokens: 10, totalTokens: 30 },
-                value: {
-                    rationale: 'The explicit market assumptions are useful but need validation.',
-                    requestedAction: { type: 'continue_analysis' as const },
-                    summary: 'The market estimate is available for assessment.',
-                    supportingEvidence: [],
-                },
+                value: createInvestorProposal({
+                    assessment: {
+                        confidence: 0.6,
+                        currentPosition: 'interested' as const,
+                        rationale:
+                            'The explicit market assumptions are useful but need validation.',
+                        summary: 'The market estimate is available for assessment.',
+                        supportingEvidence: [],
+                    },
+                }),
             });
 
         const graph = new InvestorSubgraph({
@@ -110,7 +118,7 @@ describe('market-and-growth investor', () => {
             },
         );
 
-        expect(result.requestedAction).toEqual({ type: 'continue_analysis' });
+        expect(result.assessment.currentPosition).toBe('interested');
         expect(modelGateway.invokeToolStepMock).toHaveBeenCalledTimes(2);
         expect(modelGateway.invokeToolStepMock.mock.calls[1]?.[0].messages.at(-1)).toEqual(
             expect.objectContaining({

@@ -1,3 +1,4 @@
+import type { InvestorPosition } from '@/server/investors/domain/enums';
 import type { InvestorDefinitionRepository } from '@/server/investors/domain/repositories';
 import type {
     AssetRepository,
@@ -110,8 +111,8 @@ export interface PositionChangeRepository {
     /** Persists one position change attached to a visible session event. */
     create(input: {
         changeReason: string;
-        newPosition: string;
-        previousPosition: string;
+        newPosition: InvestorPosition;
+        previousPosition: InvestorPosition;
         sessionEventId: string;
     }): Promise<PositionChange | undefined>;
 
@@ -124,7 +125,7 @@ export interface PositionChangeRepository {
 export interface DecisionRepository {
     /** Persists one decision attached to a visible session event. */
     create(input: {
-        outcome: string;
+        outcome: InvestorPosition;
         rationale: string;
         sessionEventId: string;
     }): Promise<Decision | undefined>;

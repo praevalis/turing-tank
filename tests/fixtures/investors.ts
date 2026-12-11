@@ -13,6 +13,10 @@ import type {
     InvestorProposal,
 } from '@/server/investors/execution';
 import type {
+    InvestorResearchCapability,
+    InvestorResearchLookupResult,
+} from '@/server/investors/tools';
+import type {
     ModelGateway,
     ModelResult,
     ModelToolResult,
@@ -38,10 +42,31 @@ export function createInvestorContext(
             },
         ],
         conversation: [],
+        currentAssessment: {
+            confidence: null,
+            currentPosition: null,
+        },
         evidence: [],
         investorDefinitionId: 'investor-definition-id',
         investorKey: 'market-and-growth',
         investorRevision: 1,
+        panel: [
+            {
+                investorDefinitionId: 'investor-definition-id',
+                investorKey: 'market-and-growth',
+                investorRevision: 1,
+            },
+            {
+                investorDefinitionId: 'product-investor-definition-id',
+                investorKey: 'product-technology-and-defensibility',
+                investorRevision: 1,
+            },
+            {
+                investorDefinitionId: 'capital-investor-definition-id',
+                investorKey: 'capital-and-execution',
+                investorRevision: 1,
+            },
+        ],
         phase: 'investigation',
         pitch: {
             fundraisingAmount: '100000',
@@ -51,6 +76,7 @@ export function createInvestorContext(
             valuationTerms: null,
         },
         sessionId: 'session-id',
+        sessionRevision: '0',
         ...overrides,
     };
 }
@@ -67,6 +93,26 @@ export function createInvestor(overrides: Partial<Investor> = {}): Investor {
     };
 }
 
+export function createInvestorProposal(
+    overrides: Partial<InvestorProposal> = {},
+): InvestorProposal {
+    return {
+        assessment: {
+            confidence: 0.6,
+            currentPosition: 'interested',
+            rationale: 'The supplied context supports further assessment.',
+            summary: 'The supplied context is available for assessment.',
+            supportingEvidence: [],
+        },
+        interaction: {
+            anchorChallenge: null,
+            followUp: null,
+        },
+        researchRequests: [],
+        ...overrides,
+    };
+}
+
 export function createEvidenceService(result: ClaimResearchResult): Pick<
     EvidenceService,
     'researchClaim'
@@ -75,6 +121,18 @@ export function createEvidenceService(result: ClaimResearchResult): Pick<
 } {
     return {
         researchClaim: vi.fn<EvidenceService['researchClaim']>().mockResolvedValue(result),
+    };
+}
+
+export function createResearchCapability(
+    result: InvestorResearchLookupResult,
+): InvestorResearchCapability & {
+    researchClaim: ReturnType<typeof vi.fn<InvestorResearchCapability['researchClaim']>>;
+} {
+    return {
+        researchClaim: vi
+            .fn<InvestorResearchCapability['researchClaim']>()
+            .mockResolvedValue(result),
     };
 }
 

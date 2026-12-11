@@ -1,12 +1,8 @@
 import { z } from 'zod';
 
-import type {
-    EvidenceRecord,
-    EvidenceService,
-} from '@/server/evidence/application/evidence-service';
-import type { ResearchResult, ResearchScope } from '@/server/evidence/research/types';
 import { TuringError } from '@/server/platform/errors';
 
+import type { InvestorEvidenceDetails, InvestorEvidenceSource } from '../execution/context';
 import type { InvestorRuntimeContext, InvestorToolRuntime } from '../execution/investor-subgraph';
 import { createInvestorTool, type InvestorTool } from '../execution/investor-tool';
 
@@ -19,26 +15,42 @@ export interface InvestorResearchReference {
     referenceId: string;
 }
 
-export interface InvestorResearchEvidence {
-    evidenceKind: string;
-    referenceId: string;
-    relationshipKind: string;
-    source: {
-        publisher: string;
-        sourceUrl: string;
-        title: string;
-    };
-    statement: string;
+export interface InvestorResearchEvidenceRecord extends InvestorEvidenceDetails {
+    evidenceItemId: string;
 }
 
-export interface InvestorResearchCandidate {
-    content: string;
+export interface InvestorResearchEvidence extends InvestorEvidenceDetails {
     referenceId: string;
-    source: {
-        publisher: string;
-        sourceUrl: string;
-        title: string;
-    };
+}
+
+export interface InvestorResearchCandidateRecord {
+    content: string;
+    source: InvestorEvidenceSource;
+}
+
+export interface InvestorResearchCandidate extends InvestorResearchCandidateRecord {
+    referenceId: string;
+}
+
+export type InvestorResearchLookupResult =
+    | {
+          claimId: string;
+          evidence: ReadonlyArray<InvestorResearchEvidenceRecord>;
+          status: 'reused';
+      }
+    | {
+          candidates: ReadonlyArray<InvestorResearchCandidateRecord>;
+          claimId: string;
+          status: 'researched';
+      };
+
+export interface InvestorResearchCapability {
+    /** Performs one bounded claim lookup for an investor tool. */
+    researchClaim(
+        userId: string,
+        sessionId: string,
+        claimId: string,
+    ): Promise<InvestorResearchLookupResult>;
 }
 
 export type ResearchClaimToolResult =
@@ -64,8 +76,7 @@ export type ResearchClaimToolResult =
       };
 
 export interface ResearchClaimToolDependencies {
-    evidenceService: Pick<EvidenceService, 'researchClaim'>;
-    researchScope: ResearchScope;
+    research: InvestorResearchCapability;
 }
 
 /** Exposes one bounded, claim-scoped research operation to an investor subgraph. */
@@ -82,7 +93,7 @@ export function createResearchClaimTool(input: ResearchClaimToolDependencies): I
         execute: async ({ claimId }, runtime: InvestorToolRuntime) =>
             JSON.stringify(
                 await researchClaim(claimId, runtime.state.context.sessionId, {
-                    ...input,
+                    research: input.research,
                     userId: runtime.context.userId,
                 }),
             ),
@@ -109,18 +120,13 @@ export async function researchClaim(
     context: ResearchClaimToolDependencies & Pick<InvestorRuntimeContext, 'userId'>,
 ): Promise<ResearchClaimToolResult> {
     try {
-        const result = await context.evidenceService.researchClaim(
-            context.userId,
-            sessionId,
-            claimId,
-            context.researchScope,
-        );
+        const result = await context.research.researchClaim(context.userId, sessionId, claimId);
 
         if (result.status === 'reused') {
             return toReusedResult(claimId, result.evidence);
         }
 
-        return toResearchedResult(result.result);
+        return toResearchedResult(result.claimId, result.candidates);
     } catch (error: unknown) {
         if (!(error instanceof TuringError)) {
             throw error;
@@ -132,20 +138,16 @@ export async function researchClaim(
 
 function toReusedResult(
     claimId: string,
-    evidence: ReadonlyArray<EvidenceRecord>,
+    evidence: ReadonlyArray<InvestorResearchEvidenceRecord>,
 ): ResearchClaimToolResult {
     const records = evidence.map((record) => {
-        const referenceId = `accepted:${record.evidenceItem.id}`;
+        const referenceId = `accepted:${record.evidenceItemId}`;
         return {
-            evidenceKind: record.evidenceItem.evidenceKind,
+            evidenceKind: record.evidenceKind,
             referenceId,
-            relationshipKind: record.evidenceClaim.relationshipKind,
-            source: {
-                publisher: record.source.publisher,
-                sourceUrl: record.source.sourceUrl,
-                title: record.source.title,
-            },
-            statement: record.evidenceItem.statement,
+            relationshipKind: record.relationshipKind,
+            source: record.source,
+            statement: record.statement,
         } satisfies InvestorResearchEvidence;
     });
 
@@ -157,25 +159,24 @@ function toReusedResult(
     };
 }
 
-function toResearchedResult(result: ResearchResult): ResearchClaimToolResult {
-    const candidates = result.candidates.map((candidate, index) => {
-        const referenceId = `candidate:${result.claimId}:${index}`;
+function toResearchedResult(
+    claimId: string,
+    records: ReadonlyArray<InvestorResearchCandidateRecord>,
+): ResearchClaimToolResult {
+    const candidates = records.map((candidate, index) => {
+        const referenceId = `candidate:${claimId}:${index}`;
         return {
             content: candidate.content,
             referenceId,
-            source: {
-                publisher: candidate.source.publisher,
-                sourceUrl: candidate.source.sourceUrl,
-                title: candidate.source.title,
-            },
+            source: candidate.source,
         } satisfies InvestorResearchCandidate;
     });
 
     return {
         candidates,
-        claimId: result.claimId,
+        claimId,
         references: candidates.map(({ referenceId }) => ({
-            claimId: result.claimId,
+            claimId,
             referenceId,
         })),
         status: 'researched',

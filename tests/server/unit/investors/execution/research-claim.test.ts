@@ -3,31 +3,33 @@ import { describe, expect, it } from 'vitest';
 import { EvidenceClaimNotConfirmedError } from '@/server/evidence/domain/errors';
 import { ResearchUnavailableError } from '@/server/evidence/research/errors';
 import { researchClaim } from '@/server/investors/tools';
-import {
-    createEvidenceRecord,
-    createEvidenceService,
-    createResearchResult,
-    investorResearchScope,
-} from '@tests/fixtures/investors';
+import { createResearchCapability } from '@tests/fixtures/investors';
 
 describe('research claim tool', () => {
-    it('invokes EvidenceService with trusted session context and returns accepted evidence', async () => {
-        const evidenceService = createEvidenceService({
-            evidence: [createEvidenceRecord()],
+    it('uses the research capability with trusted session context and returns accepted evidence', async () => {
+        const research = createResearchCapability({
+            claimId: 'claim-id',
+            evidence: [
+                {
+                    evidenceItemId: 'evidence-item-id',
+                    evidenceKind: 'fact',
+                    relationshipKind: 'supports',
+                    source: {
+                        publisher: 'Example Publisher',
+                        sourceUrl: 'https://example.com/source',
+                        title: 'Example Source',
+                    },
+                    statement: 'The source reports a relevant market measurement.',
+                },
+            ],
             status: 'reused',
         });
         const result = await researchClaim('claim-id', 'session-id', {
-            evidenceService,
-            researchScope: investorResearchScope,
+            research,
             userId: 'user-id',
         });
 
-        expect(evidenceService.researchClaim).toHaveBeenCalledWith(
-            'user-id',
-            'session-id',
-            'claim-id',
-            investorResearchScope,
-        );
+        expect(research.researchClaim).toHaveBeenCalledWith('user-id', 'session-id', 'claim-id');
         expect(result).toEqual({
             claimId: 'claim-id',
             evidence: [
@@ -54,13 +56,22 @@ describe('research claim tool', () => {
     });
 
     it('returns bounded transient candidates when the service researches the claim', async () => {
-        const evidenceService = createEvidenceService({
-            result: createResearchResult(),
+        const research = createResearchCapability({
+            candidates: [
+                {
+                    content: 'The source reports a relevant market measurement.',
+                    source: {
+                        publisher: 'Example Publisher',
+                        sourceUrl: 'https://example.com/candidate',
+                        title: 'Candidate Source',
+                    },
+                },
+            ],
+            claimId: 'claim-id',
             status: 'researched',
         });
         const result = await researchClaim('claim-id', 'session-id', {
-            evidenceService,
-            researchScope: investorResearchScope,
+            research,
             userId: 'user-id',
         });
 
@@ -88,11 +99,14 @@ describe('research claim tool', () => {
     });
 
     it('returns stable rejected results for claim state failures', async () => {
-        const evidenceService = createEvidenceService({ evidence: [], status: 'reused' });
-        evidenceService.researchClaim.mockRejectedValue(new EvidenceClaimNotConfirmedError());
+        const research = createResearchCapability({
+            claimId: 'claim-id',
+            evidence: [],
+            status: 'reused',
+        });
+        research.researchClaim.mockRejectedValue(new EvidenceClaimNotConfirmedError());
         const result = await researchClaim('claim-id', 'session-id', {
-            evidenceService,
-            researchScope: investorResearchScope,
+            research,
             userId: 'user-id',
         });
 
@@ -107,11 +121,14 @@ describe('research claim tool', () => {
     });
 
     it('returns an explicit unavailable result for temporary research failure', async () => {
-        const evidenceService = createEvidenceService({ evidence: [], status: 'reused' });
-        evidenceService.researchClaim.mockRejectedValue(new ResearchUnavailableError([]));
+        const research = createResearchCapability({
+            claimId: 'claim-id',
+            evidence: [],
+            status: 'reused',
+        });
+        research.researchClaim.mockRejectedValue(new ResearchUnavailableError([]));
         const result = await researchClaim('claim-id', 'session-id', {
-            evidenceService,
-            researchScope: investorResearchScope,
+            research,
             userId: 'user-id',
         });
 

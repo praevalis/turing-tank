@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Selectable } from 'kysely';
 
+import type { InvestorPosition } from '@/server/investors/domain/enums';
 import type { PositionChange } from '@/server/sessions/domain/entities';
 import { assertSessionReason } from '@/server/sessions/domain/lifecycle';
 import type { PositionChangeRepository } from '@/server/sessions/domain/repositories';
@@ -23,8 +24,8 @@ export class KyselyPositionChangeRepository implements PositionChangeRepository 
      */
     public async create(input: {
         changeReason: string;
-        newPosition: string;
-        previousPosition: string;
+        newPosition: InvestorPosition;
+        previousPosition: InvestorPosition;
         sessionEventId: string;
     }): Promise<PositionChange | undefined> {
         assertSessionReason(input.previousPosition, 200);

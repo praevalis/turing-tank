@@ -1,8 +1,10 @@
 import type {
     InvestorClaimContext,
     InvestorConversationTurn,
+    InvestorCurrentAssessment,
     InvestorEvidenceContext,
     InvestorPitchContext,
+    InvestorPanelMemberContext,
 } from './context';
 
 /**
@@ -38,6 +40,39 @@ export function formatInvestorClaims(claims: ReadonlyArray<InvestorClaimContext>
 }
 
 /**
+ * Formats the pinned panel identities available for optional anchor targeting.
+ *
+ * @param panel Pinned investor identities in the current session.
+ * @param currentInvestorKey Investor key whose prompt is being built.
+ * @returns Peer investor keys, or an explicit empty-state message.
+ */
+export function formatInvestorPanel(
+    panel: ReadonlyArray<InvestorPanelMemberContext>,
+    currentInvestorKey: string,
+): string {
+    const peers = panel.filter(({ investorKey }) => investorKey !== currentInvestorKey);
+    if (peers.length === 0) {
+        return 'No peer investors are available for an anchor challenge.';
+    }
+
+    return peers.map(({ investorKey }) => `- ${investorKey}`).join('\n');
+}
+
+/**
+ * Formats the current investor assessment supplied by orchestration.
+ *
+ * @param assessment Current accepted assessment, or the initial empty assessment.
+ * @returns The current assessment or an explicit initial-assessment message.
+ */
+export function formatInvestorCurrentAssessment(assessment: InvestorCurrentAssessment): string {
+    if (assessment.currentPosition === null) {
+        return 'No prior assessment is available; produce the first current assessment.';
+    }
+
+    return `Current position: ${assessment.currentPosition}\nCurrent confidence: ${assessment.confidence}`;
+}
+
+/**
  * Formats accepted evidence for an investor prompt.
  *
  * @param evidence Accepted evidence available to the investor run.
@@ -69,7 +104,15 @@ export function formatInvestorConversation(
         return 'No conversation has occurred yet.';
     }
 
-    return conversation.map((turn) => `- ${turn.actor}: ${turn.text}`).join('\n');
+    return conversation
+        .map((turn) => {
+            if (turn.actor === 'founder') {
+                return `- founder: ${turn.text}`;
+            }
+
+            return `- ${turn.investorKey}: ${turn.text}`;
+        })
+        .join('\n');
 }
 
 /**

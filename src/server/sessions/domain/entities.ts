@@ -1,3 +1,5 @@
+import type { InvestorPosition } from '@/server/investors/domain/enums';
+
 import type {
     SessionEventActorType,
     SessionExecutionCompletionReason,
@@ -40,8 +42,8 @@ export interface SessionEvent {
 export interface PositionChange {
     id: string;
     sessionEventId: string;
-    previousPosition: string;
-    newPosition: string;
+    previousPosition: InvestorPosition;
+    newPosition: InvestorPosition;
     changeReason: string;
     createdAt: Date;
 }
@@ -49,7 +51,7 @@ export interface PositionChange {
 export interface Decision {
     id: string;
     sessionEventId: string;
-    outcome: string;
+    outcome: InvestorPosition;
     rationale: string;
     createdAt: Date;
 }

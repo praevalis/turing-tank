@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Selectable } from 'kysely';
 
+import type { InvestorPosition } from '@/server/investors/domain/enums';
 import type { Decision } from '@/server/sessions/domain/entities';
 import { assertSessionReason } from '@/server/sessions/domain/lifecycle';
 import type { DecisionRepository } from '@/server/sessions/domain/repositories';
@@ -22,7 +23,7 @@ export class KyselyDecisionRepository implements DecisionRepository {
      * @returns The persisted decision, or undefined when the event is hidden.
      */
     public async create(input: {
-        outcome: string;
+        outcome: InvestorPosition;
         rationale: string;
         sessionEventId: string;
     }): Promise<Decision | undefined> {

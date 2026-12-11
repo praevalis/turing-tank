@@ -3,7 +3,9 @@ import { HumanMessage, SystemMessage, type BaseMessage } from '@langchain/core/m
 import {
     formatInvestorClaims,
     formatInvestorConversation,
+    formatInvestorCurrentAssessment,
     formatInvestorEvidence,
+    formatInvestorPanel,
     formatInvestorPitch,
     formatPromptBullets,
     type InvestorBehavior,
@@ -68,13 +70,17 @@ export class ProductTechnologyAndDefensibilityPromptBuilder {
             '',
             'Use the calculate_switching_cost tool only when explicit assumptions make a deterministic replacement-cost calculation useful. It does not research or validate those assumptions.',
             'Use research_claim only for a confirmed claim that is material to your assessment. Never invent sources or evidence.',
-            'Return an InvestorProposal. Ask one focused founder question when a material issue needs an answer; otherwise continue analysis or complete the assessment.',
+            'Return your current investor assessment and recommendations in the requested structured format. Set the position to pass, interested, or offer, with confidence from 0.0 to 1.0. Include one optional anchor challenge, optionally targeting another panel investor by key, one focused founder question or action, and up to three claim-scoped research requests. Cite only accepted evidence item identifiers. Do not decide whether session execution completes.',
         ].join('\n');
     }
 
     private buildContextPrompt(context: InvestorExecutionContext): string {
         return [
             `Execution phase: ${context.phase}`,
+            `Current assessment:\n${formatInvestorCurrentAssessment(context.currentAssessment)}`,
+            '',
+            'Peer investors available for an optional anchor challenge:',
+            formatInvestorPanel(context.panel, context.investorKey),
             '',
             'Pitch context:',
             formatInvestorPitch(context.pitch),

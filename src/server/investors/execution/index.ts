@@ -4,7 +4,9 @@ export type { InvestorBehavior } from './behavior';
 export {
     formatInvestorClaims,
     formatInvestorConversation,
+    formatInvestorCurrentAssessment,
     formatInvestorEvidence,
+    formatInvestorPanel,
     formatInvestorPitch,
     formatPromptBullets,
 } from './prompt-context';
@@ -21,14 +23,29 @@ export type { InvestorTool, InvestorToolFactoryInput } from './investor-tool';
 export type {
     InvestorClaimContext,
     InvestorConversationTurn,
+    InvestorCurrentAssessment,
+    InvestorEvidenceDetails,
     InvestorEvidenceContext,
+    InvestorEvidenceKind,
+    InvestorEvidenceRelationshipKind,
     InvestorEvidenceSource,
     InvestorExecutionContext,
     InvestorExecutionPhase,
+    InvestorPanelMemberContext,
     InvestorPitchContext,
     InvestorSubgraphOptions,
 } from './context';
-export type { InvestorEvidenceReference, InvestorProposal, InvestorAction } from './proposal';
+export type {
+    InvestorAnchorChallenge,
+    InvestorAssessment,
+    InvestorEvidenceReference,
+    InvestorFollowUp,
+    InvestorInteraction,
+    InvestorProposal,
+    InvestorResearchRequest,
+} from './proposal';
+export { parseInvestorProposal } from './proposal';
+export type { InvestorPosition } from '@/server/investors/domain/enums';
 export type { InvestorSubgraphRequest } from './investor-subgraph';
 export type { InvestorRuntimeContext } from './investor-subgraph';
 export type { InvestorToolRuntime } from './investor-subgraph';

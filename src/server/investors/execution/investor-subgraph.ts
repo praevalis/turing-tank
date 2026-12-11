@@ -267,17 +267,13 @@ export class InvestorSubgraph {
         return validatedToolCalls;
     }
 
-    /** Ensures the model only cites accepted evidence and current founder claims. */
+    /** Ensures the model only references the claims, panel, and evidence in its context. */
     private assertValidProposal(
         proposal: InvestorProposal,
         context: InvestorExecutionContext,
     ): void {
-        const requestedAction = proposal.requestedAction;
-
-        if (
-            requestedAction.type === 'research_claim' &&
-            !context.claims.some(({ id }) => id === requestedAction.claimId)
-        ) {
+        const currentClaims = new Set(context.claims.map(({ id }) => id));
+        if (proposal.researchRequests.some(({ claimId }) => !currentClaims.has(claimId))) {
             throw new InvestorProposalInvalidError();
         }
 
@@ -286,8 +282,20 @@ export class InvestorSubgraph {
         );
 
         if (
-            proposal.supportingEvidence.some(
+            proposal.assessment.supportingEvidence.some(
                 ({ evidenceItemId }) => !availableEvidence.has(evidenceItemId),
+            )
+        ) {
+            throw new InvestorProposalInvalidError();
+        }
+
+        const targetInvestorKey = proposal.interaction.anchorChallenge?.targetInvestorKey;
+        if (
+            targetInvestorKey !== null &&
+            targetInvestorKey !== undefined &&
+            !context.panel.some(
+                ({ investorKey }) =>
+                    investorKey === targetInvestorKey && investorKey !== context.investorKey,
             )
         ) {
             throw new InvestorProposalInvalidError();
