@@ -572,6 +572,45 @@ describe('session orchestration graph', () => {
             ).toEqual(Array(3).fill(revised ? '1' : '0'));
         },
     );
+
+    it('resumes an interrupted checkpoint without routing a recorded retry command', async () => {
+        const attempts = new Map<string, number>();
+        const investors = new Map<string, SessionInvestorExecutor>();
+
+        for (const member of panel) {
+            investors.set(member.investorKey, {
+                run: async () => {
+                    const attempt = (attempts.get(member.investorKey) ?? 0) + 1;
+                    attempts.set(member.investorKey, attempt);
+                    if (member.investorKey === 'market-and-growth' && attempt === 1) {
+                        throw new Error('interrupted provider work');
+                    }
+                    return createProposal(`Question from ${member.investorKey}`);
+                },
+            });
+        }
+
+        const runner = createRunner({
+            checkpointer: new MemorySaver(),
+            investors,
+        });
+        const config = { configurable: { thread_id: 'session:interrupted' } };
+
+        await expect(
+            runner.run(
+                { command: 'start', context: createSnapshot() },
+                { userId: 'user-id' },
+                config,
+            ),
+        ).rejects.toThrow('interrupted provider work');
+
+        const checkpoint = await runner.getCheckpointState('session:interrupted');
+        expect(checkpoint.next.length).toBeGreaterThan(0);
+
+        const resumed = await runner.resume('session:interrupted', { userId: 'user-id' });
+        expect(resumed.phase).toBe('questioning');
+        expect(attempts.get('market-and-growth')).toBe(2);
+    });
 });
 
 function createRunner(

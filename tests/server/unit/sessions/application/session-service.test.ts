@@ -73,6 +73,8 @@ describe('session service', () => {
             beginReview: vi.fn(async () => undefined),
             create: vi.fn(async () => createSession()),
             findById: vi.fn(async () => undefined),
+            findByIdForUpdate: vi.fn(async () => undefined),
+            advanceRevision: vi.fn(async () => undefined),
             updateActiveTimer: vi.fn(async () => undefined),
         };
         const service = new SessionService(createUnitOfWork(sessions));
@@ -107,6 +109,8 @@ function createRepository(session: Session): SessionRepository {
         beginReview: vi.fn(async () => session),
         create: vi.fn(async () => session),
         findById: vi.fn(async () => session),
+        findByIdForUpdate: vi.fn(async () => session),
+        advanceRevision: vi.fn(async () => session),
         updateActiveTimer: vi.fn(async () => session),
     };
 }

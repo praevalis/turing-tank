@@ -57,7 +57,7 @@ A work package is a major chunk of effort. A slice is a small, independently rev
 - [x] WP6.1 Establish live interaction state and persistence for session events, position changes, decisions, execution status, idempotency, concurrency, and active-duration accounting.
 - [x] WP6.2 Establish the investor-to-session orchestration contract for position, confidence, anchor challenges, follow-ups, bounded research candidates, and validated execution outcomes.
 - [x] WP6.3 Build the checkpointed session graph for parallel investigation, shared evidence per pass, deterministic anchor selection, confidence-ordered follow-ups after the first pass, and recoverable execution.
-- [ ] WP6.4 Build questioning commands and the application commit boundary for starting interaction, submitting founder responses, retrying work, and resuming interrupted execution.
+- [x] WP6.4 Build questioning commands and the application commit boundary for starting interaction, submitting founder responses, retrying work, and resuming interrupted execution.
 - [ ] WP6.5 Build reconnectable progress transport and a configurable fixed active-time budget that pauses during preparation, provider waits, recovery, and retries.
 - [ ] WP6.6 Build the live questioning room with persisted conversation events, investor handoff, active timing, streaming status, reconnect, retry, and accessible failure states.
 

@@ -439,7 +439,10 @@ export class SessionGraphTransitions {
     ): void {
         if (
             pinned.sessionId !== requested.sessionId ||
-            pinned.executionId !== requested.executionId ||
+            (pinned.checkpointThreadId !== undefined &&
+                pinned.checkpointThreadId !== requested.checkpointThreadId) ||
+            (pinned.checkpointThreadId === undefined &&
+                pinned.executionId !== requested.executionId) ||
             pinned.panel.length !== requested.panel.length
         ) {
             throw new SessionGraphInputError();

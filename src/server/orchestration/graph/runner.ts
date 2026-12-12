@@ -80,7 +80,8 @@ export class SessionOrchestrationGraphRunner {
             config?.configurable?.thread_id ??
             (input.context === undefined
                 ? undefined
-                : `${input.context.sessionId}:${input.context.executionId}`);
+                : (input.context.checkpointThreadId ??
+                  `${input.context.sessionId}:${input.context.executionId}`));
         return this.graph.invoke(stateInput, {
             ...config,
             ...(threadId !== undefined && {
@@ -88,6 +89,31 @@ export class SessionOrchestrationGraphRunner {
             }),
             context: runtimeContext,
         });
+    }
+
+    /**
+     * Resumes pending checkpoint work without routing a new command through the graph entry.
+     * @param threadId Stable checkpoint thread to resume.
+     * @param runtimeContext Authenticated execution context.
+     * @returns The checkpoint state after the pending work completes.
+     */
+    public async resume(
+        threadId: string,
+        runtimeContext: GraphRuntimeContext,
+    ): Promise<SessionOrchestrationGraphState> {
+        return this.graph.invoke(null, {
+            configurable: { thread_id: threadId },
+            context: runtimeContext,
+        });
+    }
+
+    /**
+     * Reads the latest checkpoint without executing graph work.
+     * @param threadId Stable checkpoint thread to inspect.
+     * @returns The latest graph state snapshot.
+     */
+    public getCheckpointState(threadId: string) {
+        return this.graph.getState({ configurable: { thread_id: threadId } });
     }
 
     /** @returns The compiled graph for application composition and checkpoint inspection. */

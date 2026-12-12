@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { IdentityDatabase } from '@/server/identity/persistence/database';
 import { KyselyIdentityUnitOfWork } from '@/server/identity/persistence/unit-of-work';
+import { KyselySessionInteractionUnitOfWork } from '@/server/orchestration/persistence/session-interaction-unit-of-work';
 import type { PitchesDatabase } from '@/server/pitches/persistence/database';
 import { KyselyPitchUnitOfWork } from '@/server/pitches/persistence/unit-of-work';
 import { createDatabaseClient } from '@/server/platform/database';
@@ -11,7 +12,6 @@ import type { DatabaseConnection } from '@/server/platform/database';
 import { SessionService } from '@/server/sessions/application/session-service';
 import { SessionIdempotencyConflictError } from '@/server/sessions/domain/errors';
 import type { SessionsDatabase } from '@/server/sessions/persistence/database';
-import { KyselySessionLiveInteractionUnitOfWork } from '@/server/sessions/persistence/live-interaction-unit-of-work';
 import { KyselySessionUnitOfWork } from '@/server/sessions/persistence/session-unit-of-work';
 import { startTestDatabase, stopTestDatabase, type TestDatabase } from '@tests/fixtures/postgres';
 
@@ -22,7 +22,7 @@ describe('session repositories integration', () => {
     let sessionsDatabase: DatabaseConnection<SessionsDatabase> | undefined;
     let identityUnitOfWork: KyselyIdentityUnitOfWork | undefined;
     let pitchesUnitOfWork: KyselyPitchUnitOfWork | undefined;
-    let liveInteractionUnitOfWork: KyselySessionLiveInteractionUnitOfWork | undefined;
+    let liveInteractionUnitOfWork: KyselySessionInteractionUnitOfWork | undefined;
     let sessionsUnitOfWork: KyselySessionUnitOfWork | undefined;
 
     beforeAll(async () => {
@@ -33,7 +33,7 @@ describe('session repositories integration', () => {
         sessionsDatabase = createDatabaseClient<SessionsDatabase>(startedDatabase.applicationUrl);
         identityUnitOfWork = new KyselyIdentityUnitOfWork(identityDatabase);
         pitchesUnitOfWork = new KyselyPitchUnitOfWork(pitchesDatabase);
-        liveInteractionUnitOfWork = new KyselySessionLiveInteractionUnitOfWork(sessionsDatabase);
+        liveInteractionUnitOfWork = new KyselySessionInteractionUnitOfWork(sessionsDatabase);
         sessionsUnitOfWork = new KyselySessionUnitOfWork(sessionsDatabase);
     }, 120_000);
 
@@ -310,7 +310,7 @@ describe('session repositories integration', () => {
 
     function getContext(): {
         identityUnitOfWork: KyselyIdentityUnitOfWork;
-        liveInteractionUnitOfWork: KyselySessionLiveInteractionUnitOfWork;
+        liveInteractionUnitOfWork: KyselySessionInteractionUnitOfWork;
         pitchesDatabase: DatabaseConnection<PitchesDatabase>;
         pitchesUnitOfWork: KyselyPitchUnitOfWork;
         sessionsDatabase: DatabaseConnection<SessionsDatabase>;

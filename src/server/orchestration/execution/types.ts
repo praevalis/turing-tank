@@ -9,6 +9,8 @@ export interface SessionOrchestrationSnapshot extends Pick<
     InvestorExecutionContext,
     'sessionRevision' | 'pitch' | 'claims' | 'conversation' | 'panel'
 > {
+    /** Stable top-level graph thread used across commands for one live session. */
+    checkpointThreadId?: string;
     executionId: string;
     sessionId: string;
 }

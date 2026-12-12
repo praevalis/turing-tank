@@ -53,6 +53,9 @@ export interface SessionRepository {
      */
     findById(sessionId: string): Promise<Session | undefined>;
 
+    /** Finds a session while holding its row lock for an application transaction. */
+    findByIdForUpdate(sessionId: string): Promise<Session | undefined>;
+
     /**
      * Attaches a draft pitch while keeping the session in intake.
      *
@@ -92,6 +95,9 @@ export interface SessionRepository {
         expectedRevision: bigint,
         action: SessionActiveTimerAction,
     ): Promise<Session | undefined>;
+
+    /** Advances the session revision after a validated state change. */
+    advanceRevision(sessionId: string, expectedRevision: bigint): Promise<Session | undefined>;
 }
 
 export interface SessionEventRepository {
@@ -146,6 +152,12 @@ export interface SessionExecutionRepository {
     /** Finds one execution visible to the authenticated user. */
     findById(executionId: string): Promise<SessionExecution | undefined>;
 
+    /** Finds one execution while holding its row lock. */
+    findByIdForUpdate(executionId: string): Promise<SessionExecution | undefined>;
+
+    /** Lists executions for one visible session in creation order. */
+    listBySessionId(sessionId: string): Promise<ReadonlyArray<SessionExecution>>;
+
     /** Updates execution status with optimistic concurrency. */
     updateStatus(input: {
         completionReason?: SessionExecutionCompletionReason | null;
@@ -191,20 +203,6 @@ export interface SessionIntakeUnitOfWork {
             assets: AssetRepository;
             claims: ClaimRepository;
             pitches: PitchRepository;
-            sessions: SessionRepository;
-        }) => Promise<Result>,
-    ): Promise<Result>;
-}
-
-export interface SessionLiveInteractionUnitOfWork {
-    /** Runs live-interaction persistence inside one authenticated transaction. */
-    run<Result>(
-        userId: string,
-        operation: (repositories: {
-            decisions: DecisionRepository;
-            events: SessionEventRepository;
-            executions: SessionExecutionRepository;
-            positionChanges: PositionChangeRepository;
             sessions: SessionRepository;
         }) => Promise<Result>,
     ): Promise<Result>;

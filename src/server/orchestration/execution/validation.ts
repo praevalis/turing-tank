@@ -1,6 +1,12 @@
-import type { InvestorExecutionContext, InvestorProposal } from '@/server/investors/execution';
+import type {
+    InvestorConversationTurn,
+    InvestorExecutionContext,
+    InvestorProposal,
+} from '@/server/investors/execution';
 import { InvestorProposalInvalidError } from '@/server/investors/execution';
 import { TuringError } from '@/server/platform/errors';
+
+import { SessionGraphResultStaleError, SessionTurnConflictError } from '../errors';
 
 import type { InvestorExecutionOutcome, InvestorProposalValidationResult } from './types';
 
@@ -122,5 +128,80 @@ export function assertProposalReferencesContext(
         )
     ) {
         throw new InvestorProposalInvalidError();
+    }
+}
+
+/**
+ * Ensures a graph result still belongs to the application snapshot that authorized it.
+ *
+ * @param resultSnapshot Snapshot identity returned by the graph.
+ * @param expectedSessionId Session whose command produced the graph result.
+ * @param expectedRevision Revision read before graph execution.
+ * @param currentRevision Revision locked during the commit.
+ * @throws {SessionGraphResultStaleError} When the graph result is not for the authorized revision.
+ */
+export function assertGraphResultRevision(
+    resultSnapshot: {
+        sessionId?: unknown;
+        sessionRevision?: unknown;
+    } | null,
+    expectedSessionId: string,
+    expectedRevision: bigint,
+    currentRevision: bigint,
+): void {
+    if (
+        resultSnapshot?.sessionId !== expectedSessionId ||
+        resultSnapshot.sessionRevision !== expectedRevision.toString() ||
+        currentRevision !== expectedRevision
+    ) {
+        throw new SessionGraphResultStaleError();
+    }
+}
+
+/**
+ * Ensures graph conversation output preserves all conversation already committed by the session.
+ *
+ * @param persisted Conversation represented by the command snapshot.
+ * @param current Conversation returned by the graph.
+ * @throws {SessionGraphResultStaleError} When graph output rewrites committed conversation.
+ */
+export function assertConversationPrefix(
+    persisted: ReadonlyArray<InvestorConversationTurn>,
+    current: ReadonlyArray<InvestorConversationTurn>,
+): void {
+    if (current.length < persisted.length) {
+        throw new SessionGraphResultStaleError();
+    }
+
+    for (const [index, turn] of persisted.entries()) {
+        if (JSON.stringify(turn) !== JSON.stringify(current[index])) {
+            throw new SessionGraphResultStaleError();
+        }
+    }
+}
+
+/**
+ * Ensures a founder response targets the investor currently presented by the session graph.
+ *
+ * @param checkpoint Checkpoint values read before accepting the response.
+ * @param investorDefinitionId Investor definition named by the founder response.
+ * @throws {SessionTurnConflictError} When the checkpoint is not presenting that investor.
+ */
+export function assertCurrentInvestorTurn(
+    checkpoint: {
+        activeTurn?: unknown;
+        phase?: unknown;
+    },
+    investorDefinitionId: string,
+): void {
+    const activeTurn = checkpoint.activeTurn;
+    if (
+        checkpoint.phase !== 'questioning' ||
+        typeof activeTurn !== 'object' ||
+        activeTurn === null ||
+        !('investorDefinitionId' in activeTurn) ||
+        activeTurn.investorDefinitionId !== investorDefinitionId
+    ) {
+        throw new SessionTurnConflictError();
     }
 }

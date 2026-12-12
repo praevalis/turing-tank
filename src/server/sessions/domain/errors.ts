@@ -69,3 +69,19 @@ export class SessionTimeBudgetExceededError extends TuringError {
         });
     }
 }
+
+export class SessionExecutionNotFoundError extends TuringError {
+    public constructor() {
+        super('session_execution_not_found', 'The session execution could not be found.', {
+            kind: 'missing_resource',
+        });
+    }
+}
+
+export class SessionExecutionActiveError extends TuringError {
+    public constructor() {
+        super('session_execution_active', 'Another session command is already running.', {
+            kind: 'state_conflict',
+        });
+    }
+}

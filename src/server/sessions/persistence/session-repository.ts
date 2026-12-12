@@ -101,6 +101,26 @@ export class KyselySessionRepository implements SessionRepository {
         return row === undefined ? undefined : mapSession(row);
     }
 
+    /** Advances a visible session revision inside a short application commit. */
+    public async advanceRevision(
+        sessionId: string,
+        expectedRevision: bigint,
+    ): Promise<Session | undefined> {
+        const row = await this.database
+            .withSchema('turing_app')
+            .updateTable('sessions')
+            .set({
+                revision: sql<string>`revision + 1`,
+                updated_at: new Date(),
+            })
+            .where('id', '=', sessionId)
+            .where('revision', '=', expectedRevision.toString())
+            .returningAll()
+            .executeTakeFirst();
+
+        return row === undefined ? undefined : mapSession(row);
+    }
+
     /**
      * Attaches a draft visible pitch while keeping the session in intake.
      *

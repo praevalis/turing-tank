@@ -22,6 +22,7 @@ Read the repository-root `AGENTS.md` and this index before making changes that a
 - [Application state is authoritative over graph state](decisions/0001-application-state-authority.md)
 - [Coordinate reusable investor subgraphs from a session graph](decisions/0002-orchestrator-and-investor-subgraphs.md)
 - [Use Kysely for typed persistence queries](decisions/0003-kysely-over-prisma.md)
+- [Use orchestration as the cross-module composition boundary](decisions/0004-orchestration-composition-boundary.md)
 
 ## Work Tracking
 

@@ -112,6 +112,33 @@ export class KyselySessionExecutionRepository implements SessionExecutionReposit
         return row === undefined ? undefined : mapSessionExecution(row);
     }
 
+    /** Finds an execution while holding its row lock for a short application commit. */
+    public async findByIdForUpdate(executionId: string): Promise<SessionExecution | undefined> {
+        const row = await this.database
+            .withSchema('turing_app')
+            .selectFrom('session_executions')
+            .selectAll()
+            .where('id', '=', executionId)
+            .forUpdate()
+            .executeTakeFirst();
+
+        return row === undefined ? undefined : mapSessionExecution(row);
+    }
+
+    /** Lists executions for one visible session in creation order. */
+    public async listBySessionId(sessionId: string): Promise<ReadonlyArray<SessionExecution>> {
+        const rows = await this.database
+            .withSchema('turing_app')
+            .selectFrom('session_executions')
+            .selectAll()
+            .where('session_id', '=', sessionId)
+            .orderBy('created_at', 'asc')
+            .orderBy('id', 'asc')
+            .execute();
+
+        return rows.map(mapSessionExecution);
+    }
+
     /**
      * Updates an execution only when its expected revision is current.
      *
