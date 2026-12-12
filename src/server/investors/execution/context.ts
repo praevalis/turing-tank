@@ -74,11 +74,8 @@ export type InvestorConversationTurn =
       };
 
 /** Read-only, model-safe context for one investor execution. */
-export interface InvestorExecutionContext {
+export interface InvestorExecutionContext extends InvestorPanelMemberContext {
     currentAssessment: InvestorCurrentAssessment;
-    investorKey: string;
-    investorRevision: number;
-    investorDefinitionId: string;
     panel: ReadonlyArray<InvestorPanelMemberContext>;
     phase: InvestorExecutionPhase;
     conversation: ReadonlyArray<InvestorConversationTurn>;

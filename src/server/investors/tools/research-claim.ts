@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
 import { TuringError } from '@/server/platform/errors';
+import type { GraphRuntimeContext } from '@/server/platform/graph-context';
 
 import type { InvestorEvidenceDetails, InvestorEvidenceSource } from '../execution/context';
-import type { InvestorRuntimeContext, InvestorToolRuntime } from '../execution/investor-subgraph';
+import type { InvestorToolRuntime } from '../execution/investor-subgraph';
 import { createInvestorTool, type InvestorTool } from '../execution/investor-tool';
 
 const researchClaimToolSchema = z.strictObject({
@@ -117,7 +118,7 @@ export function createResearchClaimTool(input: ResearchClaimToolDependencies): I
 export async function researchClaim(
     claimId: string,
     sessionId: string,
-    context: ResearchClaimToolDependencies & Pick<InvestorRuntimeContext, 'userId'>,
+    context: ResearchClaimToolDependencies & GraphRuntimeContext,
 ): Promise<ResearchClaimToolResult> {
     try {
         const result = await context.research.researchClaim(context.userId, sessionId, claimId);

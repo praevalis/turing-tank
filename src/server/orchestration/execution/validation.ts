@@ -2,7 +2,7 @@ import type { InvestorExecutionContext, InvestorProposal } from '@/server/invest
 import { InvestorProposalInvalidError } from '@/server/investors/execution';
 import { TuringError } from '@/server/platform/errors';
 
-import type { InvestorExecutionOutcome, InvestorProposalValidationResult } from './contracts';
+import type { InvestorExecutionOutcome, InvestorProposalValidationResult } from './types';
 
 /**
  * Validates one investor outcome against the fresh session snapshot at the application boundary.
@@ -17,9 +17,15 @@ export function validateInvestorExecutionOutcome(
     context: InvestorExecutionContext,
     currentSessionRevision: string,
 ): InvestorProposalValidationResult {
-    const identityError = validateExecutionIdentity(outcome, context);
-    if (identityError !== undefined) {
-        return identityError;
+    if (
+        outcome.investorDefinitionId !== context.investorDefinitionId ||
+        outcome.phase !== context.phase
+    ) {
+        return {
+            code: 'investor_execution_identity_mismatch',
+            retryable: false,
+            status: 'rejected',
+        };
     }
 
     if (
@@ -57,34 +63,19 @@ export function validateInvestorExecutionOutcome(
     return {
         inputSessionRevision: outcome.inputSessionRevision,
         investorDefinitionId: outcome.investorDefinitionId,
-        investorKey: outcome.investorKey,
         phase: outcome.phase,
         proposal: outcome.proposal,
         status: 'accepted',
     };
 }
 
-function validateExecutionIdentity(
-    outcome: InvestorExecutionOutcome,
-    context: InvestorExecutionContext,
-): Extract<InvestorProposalValidationResult, { status: 'rejected' }> | undefined {
-    if (
-        outcome.investorDefinitionId !== context.investorDefinitionId ||
-        outcome.investorKey !== context.investorKey ||
-        outcome.phase !== context.phase
-    ) {
-        return {
-            code: 'investor_execution_identity_mismatch',
-            retryable: false,
-            status: 'rejected',
-        };
-    }
-
-    return undefined;
-}
-
-/** Ensures a completed proposal only refers to the current session snapshot. */
-function assertProposalReferencesContext(
+/**
+ * Ensures a proposal only refers to claims, evidence, and peers in its input context.
+ * @param proposal The investor's proposal.
+ * @param context The context supplied to the investor.
+ * @throws InvestorProposalInvalidError If a reference is invalid or duplicated.
+ */
+export function assertProposalReferencesContext(
     proposal: InvestorProposal,
     context: InvestorExecutionContext,
 ): void {

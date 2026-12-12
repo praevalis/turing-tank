@@ -12,6 +12,7 @@ import {
 } from '@langchain/langgraph';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
 
+import { graphRuntimeContext, type GraphRuntimeContext } from '@/server/platform/graph-context';
 import type { ModelGateway, ModelMessage, ModelToolCall } from '@/server/platform/llm';
 
 import type { InvestorExecutionContext, InvestorSubgraphOptions } from './context';
@@ -45,19 +46,10 @@ const investorGraphState = Annotation.Root({
     }),
 });
 
-const investorRuntimeContext = Annotation.Root({
-    userId: Annotation<string>(),
-});
-
-export type InvestorRuntimeContext = typeof investorRuntimeContext.State;
-
 type InvestorGraphState = typeof investorGraphState.State;
 type InvestorGraphUpdate = typeof investorGraphState.Update;
-type InvestorGraphRuntime = Runtime<typeof investorRuntimeContext.State>;
-export type InvestorToolRuntime = ToolRuntime<
-    InvestorGraphState,
-    typeof investorRuntimeContext.State
->;
+type InvestorGraphRuntime = Runtime<GraphRuntimeContext>;
+export type InvestorToolRuntime = ToolRuntime<InvestorGraphState, GraphRuntimeContext>;
 
 const defaultOptions: InvestorSubgraphOptions = {
     maxModelSteps: 4,
@@ -66,7 +58,6 @@ const defaultOptions: InvestorSubgraphOptions = {
 };
 
 type ModelRoute = (state: InvestorGraphState) => 'tools' | typeof END;
-export type InvestorRunConfig = Omit<LangGraphRunnableConfig<InvestorRuntimeContext>, 'context'>;
 
 export interface InvestorSubgraphRequest {
     investor: Investor;
@@ -85,7 +76,7 @@ function composeGraph(
     tools: ReadonlyArray<InvestorTool>,
     checkpointer: BaseCheckpointSaver | false | undefined,
 ) {
-    const graph = new StateGraph(investorGraphState, investorRuntimeContext)
+    const graph = new StateGraph(investorGraphState, graphRuntimeContext)
         .addNode('model', callModel)
         .addNode(
             'tools',
@@ -133,8 +124,8 @@ export class InvestorSubgraph {
     /** Executes one investor run with a trusted context and run-scoped dependencies. */
     public async run(
         context: InvestorExecutionContext,
-        runtimeContext: InvestorRuntimeContext,
-        config?: InvestorRunConfig,
+        runtimeContext: GraphRuntimeContext,
+        config?: Omit<LangGraphRunnableConfig, 'context'>,
     ): Promise<InvestorProposal> {
         this.assertInvestor(context);
 

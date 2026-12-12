@@ -32,7 +32,7 @@ The panel has three fixed investors. They form a balanced set of business concer
 
 Each investor has a behavior contract. It describes the investor's thesis, priorities, evidence standards, recurring questions, deal-breakers, tolerance for uncertainty, reasons to change position, offer boundaries, blind spots, and interaction style. These contracts make the investors meaningfully different without making their behavior arbitrary.
 
-The founder sees a high-level profile of each investor before the session. Exact thresholds and internal confidence remain hidden unless they are relevant to an explanation. Investor interest and confidence influence who asks the first anchor question, with the panel's market, product, and fundamentals order breaking a tie. The questioning order is chosen before live questioning begins and stays fixed for that session.
+The founder sees a high-level profile of each investor before the session. Exact thresholds and internal confidence remain hidden unless they are relevant to an explanation. Investor interest and confidence influence who asks the opening anchor question, with the panel's market, product, and fundamentals order breaking a tie. The first regular questioning pass follows the fixed panel order. Later passes order eligible investors by their latest confidence, with ties resolved by panel order. Investors who pass or make an offer leave the question queue and can still participate in offer negotiation.
 
 Investors are direct and skeptical, but they must remain fair. They do not invent sources, credentials, or authority. Important objections and decisions need an explanation, and the target of the challenge is the business rather than the founder.
 

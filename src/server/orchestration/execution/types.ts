@@ -1,4 +1,17 @@
-import type { InvestorExecutionPhase, InvestorProposal } from '@/server/investors/execution';
+import type {
+    InvestorExecutionContext,
+    InvestorExecutionPhase,
+    InvestorProposal,
+} from '@/server/investors/execution';
+
+/** Model-safe inputs at the application revision of a pinned session execution. */
+export interface SessionOrchestrationSnapshot extends Pick<
+    InvestorExecutionContext,
+    'sessionRevision' | 'pitch' | 'claims' | 'conversation' | 'panel'
+> {
+    executionId: string;
+    sessionId: string;
+}
 
 export interface InvestorExecutionFailure {
     code: string;
@@ -6,10 +19,10 @@ export interface InvestorExecutionFailure {
 }
 
 export interface InvestorExecutionIdentity {
-    inputSessionRevision: string;
     investorDefinitionId: string;
-    investorKey: string;
     phase: InvestorExecutionPhase;
+    /** Revision actually inspected by the investor, retained for stale-result checks. */
+    inputSessionRevision: string;
 }
 
 export type InvestorExecutionOutcome =
@@ -33,8 +46,4 @@ export type InvestorProposalValidationResult =
           failure: InvestorExecutionFailure;
           status: 'failed';
       }
-    | {
-          code: string;
-          retryable: boolean;
-          status: 'rejected';
-      };
+    | (InvestorExecutionFailure & { status: 'rejected' });

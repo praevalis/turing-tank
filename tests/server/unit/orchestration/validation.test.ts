@@ -10,7 +10,6 @@ function createOutcome(proposal = createInvestorProposal()): InvestorExecutionOu
     return {
         inputSessionRevision: '0',
         investorDefinitionId: 'investor-definition-id',
-        investorKey: 'market-and-growth',
         phase: 'investigation',
         proposal,
         status: 'completed',
@@ -24,10 +23,23 @@ describe('investor execution outcome validation', () => {
         expect(validateInvestorExecutionOutcome(createOutcome(), context, '0')).toEqual({
             inputSessionRevision: '0',
             investorDefinitionId: 'investor-definition-id',
-            investorKey: 'market-and-growth',
             phase: 'investigation',
             proposal: createInvestorProposal(),
             status: 'accepted',
+        });
+    });
+
+    it.each([
+        ['investor definition', { investorDefinitionId: 'different-definition-id' }],
+        ['phase', { phase: 'questioning' }],
+    ] as const)('rejects an outcome with a mismatched %s', (_field, mismatch) => {
+        const outcome = { ...createOutcome(), ...mismatch };
+        const context = createInvestorContext();
+
+        expect(validateInvestorExecutionOutcome(outcome, context, '0')).toEqual({
+            code: 'investor_execution_identity_mismatch',
+            retryable: false,
+            status: 'rejected',
         });
     });
 
@@ -74,7 +86,6 @@ describe('investor execution outcome validation', () => {
         expect(validateInvestorExecutionOutcome(createOutcome(proposal), context, '0')).toEqual({
             inputSessionRevision: '0',
             investorDefinitionId: 'investor-definition-id',
-            investorKey: 'market-and-growth',
             phase: 'investigation',
             proposal,
             status: 'accepted',
@@ -133,7 +144,6 @@ describe('investor execution outcome validation', () => {
             failure: { code: 'investor_model_steps_limit_exceeded', retryable: true },
             inputSessionRevision: '0',
             investorDefinitionId: 'investor-definition-id',
-            investorKey: 'market-and-growth',
             phase: 'investigation',
             status: 'failed',
         };

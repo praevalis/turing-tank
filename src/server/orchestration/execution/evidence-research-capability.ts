@@ -67,7 +67,12 @@ export class EvidenceResearchCapability implements InvestorResearchCapability {
     }
 }
 
-function toInvestorEvidence(record: EvidenceRecord): InvestorResearchEvidenceRecord {
+/**
+ * Projects accepted evidence onto the fields shared by investor contexts and research tools.
+ * @param record Accepted evidence with its source and claim relationship.
+ * @returns Investor-safe evidence details.
+ */
+export function toInvestorEvidence(record: EvidenceRecord): InvestorResearchEvidenceRecord {
     return {
         evidenceItemId: record.evidenceItem.id,
         evidenceKind: record.evidenceItem.evidenceKind,

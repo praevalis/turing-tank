@@ -47,6 +47,4 @@ export type {
 export { parseInvestorProposal } from './proposal';
 export type { InvestorPosition } from '@/server/investors/domain/enums';
 export type { InvestorSubgraphRequest } from './investor-subgraph';
-export type { InvestorRuntimeContext } from './investor-subgraph';
 export type { InvestorToolRuntime } from './investor-subgraph';
-export type { InvestorRunConfig } from './investor-subgraph';
