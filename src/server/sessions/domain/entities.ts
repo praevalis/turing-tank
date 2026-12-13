@@ -57,6 +57,8 @@ export interface Decision {
 }
 
 export interface SessionExecution {
+    claimExpiresAt: Date | null;
+    claimToken: string | null;
     id: string;
     revision: bigint;
     requestKind: SessionExecutionRequestKind;

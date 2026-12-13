@@ -178,6 +178,7 @@ function createService(options: {
         findById: vi.fn(async () => (options.attached === true ? attachedSession : session)),
         findByIdForUpdate: vi.fn(async () => session),
         advanceRevision: vi.fn(async () => session),
+        readActiveDuration: vi.fn(async () => session.activeDurationMs),
         updateActiveTimer: vi.fn(async () => session),
     };
     const assets: AssetRepository = {

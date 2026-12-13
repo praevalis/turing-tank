@@ -18,6 +18,7 @@ export const sessionExecutionStatuses = [
     'paused',
     'queued',
     'running',
+    'stale',
 ] as const;
 export type SessionExecutionStatus = (typeof sessionExecutionStatuses)[number];
 

@@ -341,6 +341,27 @@ export class KyselySessionRepository implements SessionRepository {
 
         return row === undefined ? undefined : mapSession(row);
     }
+
+    /** Reads the capped active duration using PostgreSQL time without pausing the timer. */
+    public async readActiveDuration(sessionId: string): Promise<bigint | undefined> {
+        const row = await this.database
+            .withSchema('turing_app')
+            .selectFrom('sessions')
+            .select(
+                sql<string>`LEAST(
+                    active_duration_ms
+                    + CASE
+                        WHEN active_timer_started_at IS NULL THEN 0
+                        ELSE FLOOR(EXTRACT(EPOCH FROM (clock_timestamp() - active_timer_started_at)) * 1000)::bigint
+                      END,
+                    active_budget_ms
+                )`.as('effective_active_duration_ms'),
+            )
+            .where('id', '=', sessionId)
+            .executeTakeFirst();
+
+        return row === undefined ? undefined : BigInt(row.effective_active_duration_ms);
+    }
 }
 
 function mapSession(row: SessionRow): Session {

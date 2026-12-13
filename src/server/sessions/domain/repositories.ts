@@ -90,6 +90,9 @@ export interface SessionRepository {
         action: SessionActiveTimerAction,
     ): Promise<Session | undefined>;
 
+    /** Reads capped active duration using the database clock without changing timer state. */
+    readActiveDuration(sessionId: string): Promise<bigint | undefined>;
+
     /** Advances the session revision after a validated state change. */
     advanceRevision(sessionId: string, expectedRevision: bigint): Promise<Session | undefined>;
 }
@@ -152,9 +155,26 @@ export interface SessionExecutionRepository {
     /** Lists executions for one visible session in creation order. */
     listBySessionId(sessionId: string): Promise<ReadonlyArray<SessionExecution>>;
 
+    /** Claims an execution for graph work when it is new, paused, or abandoned. */
+    claim(input: {
+        claimToken: string;
+        executionId: string;
+        expectedRevision: bigint;
+        leaseSeconds: number;
+        status: Extract<SessionExecutionStatus, 'awaiting_input' | 'paused' | 'queued' | 'running'>;
+    }): Promise<SessionExecution | undefined>;
+
+    /** Renews a graph worker lease without changing the execution revision. */
+    renewClaim(input: {
+        claimToken: string;
+        executionId: string;
+        leaseSeconds: number;
+    }): Promise<boolean>;
+
     /** Updates execution status with optimistic concurrency. */
     updateStatus(input: {
         completionReason?: SessionExecutionCompletionReason | null;
+        claimToken?: string;
         completedAt?: Date | null;
         errorCode?: string | null;
         expectedRevision: bigint;

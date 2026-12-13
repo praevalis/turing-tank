@@ -58,6 +58,8 @@ export interface DecisionsTable {
 }
 
 export interface SessionExecutionsTable {
+    claim_expires_at: Date | null;
+    claim_token: string | null;
     id: string;
     session_id: string;
     request_kind: SessionExecutionRequestKind;

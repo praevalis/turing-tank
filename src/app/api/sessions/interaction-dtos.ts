@@ -1,4 +1,7 @@
-import type { SessionInteractionCommandResult } from '@/server/orchestration/application/session-interaction-orchestrator';
+import type {
+    SessionInteractionCommandResult,
+    SessionInteractionProgress,
+} from '@/server/orchestration/application/session-interaction-orchestrator';
 
 /** Converts a live-interaction command result into a founder-safe response. */
 export function toInteractionResponse(result: SessionInteractionCommandResult) {
@@ -22,9 +25,34 @@ export function toInteractionResponse(result: SessionInteractionCommandResult) {
                 : {
                       activeTurn: state.activeTurn,
                       conversation: state.conversation,
+                      decisions: Object.values(state.outcomes).flatMap((outcome) => {
+                          const proposal =
+                              outcome.status === 'completed'
+                                  ? outcome.proposal
+                                  : outcome.lastSuccessfulProposal;
+                          return proposal === undefined
+                              ? []
+                              : [
+                                    {
+                                        investorDefinitionId: outcome.investorDefinitionId,
+                                        outcome: proposal.assessment.currentPosition,
+                                        rationale: proposal.assessment.rationale,
+                                    },
+                                ];
+                      }),
                       pendingTurns: state.pendingTurns,
                       phase: state.phase,
                       resolution: state.resolution,
                   },
+    };
+}
+
+/** Converts an authenticated interaction progress projection into a founder-safe response. */
+export function toInteractionProgressResponse(progress: SessionInteractionProgress) {
+    return {
+        execution: progress.execution,
+        interaction: progress.interaction,
+        progressStatus: progress.progressStatus,
+        session: progress.session,
     };
 }

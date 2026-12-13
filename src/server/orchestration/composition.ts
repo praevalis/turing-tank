@@ -84,6 +84,7 @@ export function createSessionInteractionApplication(
         service: new SessionInteractionOrchestrator(
             new KyselySessionInteractionUnitOfWork(database),
             runner,
+            config.SESSION_EXECUTION_LEASE_SECONDS,
         ),
     };
 }

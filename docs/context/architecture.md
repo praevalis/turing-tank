@@ -14,7 +14,7 @@ The application must run in a hosted Next.js deployment or a containerized Node.
 
 ## Web Requests and Application Work
 
-The browser uses REST-style commands and queries. A live session also has a stream for progress and investor responses. The stream is only a delivery channel. It does not decide whether the server committed a change. The application records enough execution status for the browser to reconnect after a dropped connection. A client can ask for that status and continue from the durable record instead of treating the original stream as the only copy of the work.
+The browser uses REST-style commands and queries. A live session also has a reconnectable server-sent event stream for progress and investor responses. The stream is only a delivery channel and does not invoke graph work or write application state directly. Progress reads use the authenticated orchestration application, which can reconcile an expired founder timer through the same command and commit boundary. The application records enough execution and checkpoint identity for the browser to reconnect after a dropped connection. A client can ask for the latest safe progress projection and continue from the durable record instead of treating the original stream as the only copy of the work.
 
 Route handlers translate transport data into application calls. They do not perform deal arithmetic, choose investor positions, accept evidence, enforce session limits, or write persistence records directly. Those responsibilities stay behind the server boundary and can be tested without an HTTP request.
 
@@ -66,6 +66,6 @@ The application persists accepted evidence and domain changes at meaningful boun
 
 A graph can resume after a failure or a disconnected stream. The end of a stream does not decide whether a domain change was committed. The application checks the workflow result during a short commit step after model or research work returns.
 
-State-changing commands use idempotency keys. Domain commits use optimistic concurrency against the relevant application revision. When a proposal was built from stale state, the application rejects it or recomputes it from the latest accepted state.
+State-changing commands use idempotency keys. Graph workers claim executions with a short durable lease so concurrent resume requests cannot run the same execution at once, while an expired lease permits recovery after a process failure. Domain commits use optimistic concurrency against the relevant application revision and the worker claim token. When a proposal was built from stale state, the application rejects it and records a stale execution rather than accepting an obsolete result.
 
 The system does not hold a database lock while waiting for a model or research provider. A long-running workflow and a short durable commit are separate concerns.

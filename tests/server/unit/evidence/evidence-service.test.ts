@@ -362,6 +362,7 @@ function createRepositories(options: {
             create: vi.fn(async () => session),
             findById: vi.fn(async () => (sessionVisible ? session : undefined)),
             findByIdForUpdate: vi.fn(async () => (sessionVisible ? session : undefined)),
+            readActiveDuration: vi.fn(async () => session.activeDurationMs),
             updateActiveTimer: vi.fn(async () => session),
         },
         sources,

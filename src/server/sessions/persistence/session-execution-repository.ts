@@ -55,6 +55,8 @@ export class KyselySessionExecutionRepository implements SessionExecutionReposit
             .withSchema('turing_app')
             .insertInto('session_executions')
             .values({
+                claim_expires_at: null,
+                claim_token: null,
                 id,
                 revision: '0',
                 request_kind: input.requestKind,
@@ -139,6 +141,62 @@ export class KyselySessionExecutionRepository implements SessionExecutionReposit
         return rows.map(mapSessionExecution);
     }
 
+    /** Claims an execution for a bounded graph worker lease. */
+    public async claim(input: {
+        claimToken: string;
+        executionId: string;
+        expectedRevision: bigint;
+        leaseSeconds: number;
+        status: 'awaiting_input' | 'paused' | 'queued' | 'running';
+    }): Promise<SessionExecution | undefined> {
+        const row = await this.database
+            .withSchema('turing_app')
+            .updateTable('session_executions')
+            .set({
+                claim_expires_at: sql<Date>`clock_timestamp() + ${input.leaseSeconds} * interval '1 second'`,
+                claim_token: input.claimToken,
+                revision: sql<string>`revision + 1`,
+                status: 'running',
+                updated_at: sql<Date>`clock_timestamp()`,
+                ...(input.status === 'queued' ? { started_at: sql<Date>`clock_timestamp()` } : {}),
+            })
+            .where('id', '=', input.executionId)
+            .where('revision', '=', input.expectedRevision.toString())
+            .where('status', '=', input.status)
+            .where((expression) =>
+                expression.or([
+                    expression('status', '!=', 'running'),
+                    expression('claim_expires_at', 'is', null),
+                    expression('claim_expires_at', '<=', sql<Date>`clock_timestamp()`),
+                ]),
+            )
+            .returningAll()
+            .executeTakeFirst();
+
+        return row === undefined ? undefined : mapSessionExecution(row);
+    }
+
+    /** Renews a claim without changing the optimistic execution revision. */
+    public async renewClaim(input: {
+        claimToken: string;
+        executionId: string;
+        leaseSeconds: number;
+    }): Promise<boolean> {
+        const result = await this.database
+            .withSchema('turing_app')
+            .updateTable('session_executions')
+            .set({
+                claim_expires_at: sql<Date>`clock_timestamp() + ${input.leaseSeconds} * interval '1 second'`,
+                updated_at: sql<Date>`clock_timestamp()`,
+            })
+            .where('id', '=', input.executionId)
+            .where('status', '=', 'running')
+            .where('claim_token', '=', input.claimToken)
+            .executeTakeFirst();
+
+        return Number(result.numUpdatedRows) === 1;
+    }
+
     /**
      * Updates an execution only when its expected revision is current.
      *
@@ -147,6 +205,7 @@ export class KyselySessionExecutionRepository implements SessionExecutionReposit
      */
     public async updateStatus(input: {
         completionReason?: SessionExecutionCompletionReason | null;
+        claimToken?: string;
         completedAt?: Date | null;
         errorCode?: string | null;
         expectedRevision: bigint;
@@ -156,6 +215,7 @@ export class KyselySessionExecutionRepository implements SessionExecutionReposit
         status: SessionExecutionStatus;
     }): Promise<SessionExecution | undefined> {
         const values = {
+            ...(input.status === 'running' ? {} : { claim_expires_at: null, claim_token: null }),
             revision: sql<string>`revision + 1`,
             status: input.status,
             updated_at: new Date(),
@@ -174,6 +234,9 @@ export class KyselySessionExecutionRepository implements SessionExecutionReposit
             .set(values)
             .where('id', '=', input.executionId)
             .where('revision', '=', input.expectedRevision.toString())
+            .$if(input.claimToken !== undefined, (query) =>
+                query.where('claim_token', '=', input.claimToken as string),
+            )
             .returningAll()
             .executeTakeFirst();
 
@@ -183,6 +246,8 @@ export class KyselySessionExecutionRepository implements SessionExecutionReposit
 
 function mapSessionExecution(row: SessionExecutionRow): SessionExecution {
     return {
+        claimExpiresAt: row.claim_expires_at,
+        claimToken: row.claim_token,
         id: row.id,
         revision: BigInt(row.revision),
         requestKind: row.request_kind,

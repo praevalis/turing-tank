@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import type { InvestorPosition } from '@/server/investors/domain/enums';
 import type {
@@ -46,6 +46,44 @@ export interface SessionInteractionCommandResult {
     session: Session;
 }
 
+export interface SessionInteractionProgress {
+    execution: Pick<
+        SessionExecution,
+        'completionReason' | 'errorCode' | 'id' | 'revision' | 'status'
+    >;
+    interaction:
+        | (Pick<
+              SessionOrchestrationGraphState,
+              'activeTurn' | 'conversation' | 'pendingTurns' | 'phase' | 'resolution'
+          > & {
+              decisions: ReadonlyArray<{
+                  investorDefinitionId: string;
+                  outcome: InvestorPosition;
+                  rationale: string;
+              }>;
+          })
+        | null;
+    progressStatus:
+        | 'awaiting_input'
+        | 'completed'
+        | 'failed'
+        | 'investigating'
+        | 'paused'
+        | 'preparing'
+        | 'questioning'
+        | 'resolution'
+        | 'stale'
+        | 'time_expired';
+    session: {
+        activeBudgetMs: string;
+        activeDurationMs: string;
+        activeTimerStartedAt: string | null;
+        id: string;
+        revision: string;
+        status: Session['status'];
+    };
+}
+
 export interface SessionInteractionGraph {
     getCheckpointState(
         threadId: string,
@@ -62,9 +100,11 @@ export interface SessionInteractionGraph {
 }
 
 interface PreparedCommand {
+    claimToken: string;
     execution: SessionExecution;
     session: Session;
     snapshot: SessionOrchestrationSnapshot;
+    timerExpired: boolean;
     threadId: string;
 }
 
@@ -73,6 +113,7 @@ export class SessionInteractionOrchestrator {
     public constructor(
         private readonly unitOfWork: SessionInteractionUnitOfWork,
         private readonly graph: SessionInteractionGraph,
+        private readonly executionLeaseSeconds = 120,
     ) {}
 
     /** Starts investigation and the first questioning turn for an active session. */
@@ -115,11 +156,20 @@ export class SessionInteractionOrchestrator {
             return this.reusedResult(userId, sessionId, idempotencyKey);
         }
 
+        if (prepared.timerExpired) {
+            return this.executeTimeoutPrepared(userId, prepared);
+        }
+
         const checkpoint = await this.graph.getCheckpointState(prepared.threadId);
         try {
             assertCurrentInvestorTurn(checkpoint.values, respondingInvestorDefinitionId);
         } catch (error: unknown) {
-            await this.markFailed(userId, prepared.execution, 'session_turn_conflict');
+            await this.markFailed(
+                userId,
+                prepared.execution,
+                'session_turn_conflict',
+                prepared.claimToken,
+            );
             throw error;
         }
 
@@ -144,9 +194,18 @@ export class SessionInteractionOrchestrator {
             return this.reusedResult(userId, sessionId, idempotencyKey);
         }
 
+        if (prepared.timerExpired) {
+            return this.executeTimeoutPrepared(userId, prepared);
+        }
+
         const checkpoint = await this.graph.getCheckpointState(prepared.threadId);
         if (checkpoint.values.phase !== 'failed') {
-            await this.markFailed(userId, prepared.execution, 'session_retry_invalid');
+            await this.markFailed(
+                userId,
+                prepared.execution,
+                'session_retry_invalid',
+                prepared.claimToken,
+            );
             throw new SessionStateConflictError();
         }
 
@@ -160,6 +219,9 @@ export class SessionInteractionOrchestrator {
         executionId: string,
     ): Promise<SessionInteractionCommandResult> {
         const prepared = await this.prepareExistingExecution(userId, sessionId, executionId);
+        if (prepared.timerExpired) {
+            return this.executeTimeoutPrepared(userId, prepared);
+        }
         const checkpoint = await this.graph.getCheckpointState(prepared.threadId);
 
         if (checkpoint.next.length === 0) {
@@ -170,8 +232,209 @@ export class SessionInteractionOrchestrator {
             return this.commit(userId, prepared, checkpoint.values);
         }
 
-        const state = await this.graph.resume(prepared.threadId, { userId });
-        return this.commit(userId, prepared, state);
+        let state: SessionOrchestrationGraphState;
+        const heartbeat = setInterval(
+            () => {
+                void this.unitOfWork
+                    .run(userId, ({ executions }) =>
+                        executions.renewClaim({
+                            claimToken: prepared.claimToken,
+                            executionId: prepared.execution.id,
+                            leaseSeconds: this.executionLeaseSeconds,
+                        }),
+                    )
+                    .catch(() => undefined);
+            },
+            Math.max(1_000, Math.floor((this.executionLeaseSeconds * 1_000) / 3)),
+        );
+        try {
+            state = await this.graph.resume(prepared.threadId, { userId });
+        } catch (error: unknown) {
+            await this.markPaused(userId, prepared.execution, prepared.claimToken);
+            throw error;
+        } finally {
+            clearInterval(heartbeat);
+        }
+
+        try {
+            return await this.commit(userId, prepared, state);
+        } catch (error: unknown) {
+            if (error instanceof SessionGraphResultStaleError) {
+                await this.markStale(userId, prepared.execution, prepared.claimToken);
+            }
+            throw error;
+        }
+    }
+
+    /** Resolves an expired founder-facing interaction without requiring another founder command. */
+    public async expireIfDue(
+        userId: string,
+        sessionId: string,
+    ): Promise<SessionInteractionCommandResult | null> {
+        const prepared = await this.prepareExpiredExecution(userId, sessionId);
+        return prepared === null ? null : this.executeTimeoutPrepared(userId, prepared);
+    }
+
+    /** Reads founder-safe progress and reconciles an expired founder-facing timer first. */
+    public async getProgress(
+        userId: string,
+        sessionId: string,
+        executionId: string,
+    ): Promise<SessionInteractionProgress> {
+        const expired = await this.expireIfDue(userId, sessionId);
+        if (expired !== null && expired.execution.id === executionId) {
+            const checkpoint = await this.graph.getCheckpointState(
+                `session:${sessionId}:live-interaction`,
+            );
+            return this.toProgress(
+                expired.session,
+                expired.execution,
+                checkpoint.values,
+                expired.session.activeDurationMs,
+            );
+        }
+
+        const result = await this.unitOfWork.run(userId, async ({ executions, sessions }) => {
+            const session = await sessions.findById(sessionId);
+            const execution = await executions.findById(executionId);
+            if (
+                session === undefined ||
+                execution === undefined ||
+                execution.sessionId !== sessionId
+            ) {
+                throw new SessionExecutionNotFoundError();
+            }
+            const activeDurationMs = await sessions.readActiveDuration(sessionId);
+            if (activeDurationMs === undefined) {
+                throw new SessionNotFoundError();
+            }
+            return { activeDurationMs, execution, session };
+        });
+
+        const checkpoint = await this.graph.getCheckpointState(
+            `session:${sessionId}:live-interaction`,
+        );
+        return this.toProgress(
+            result.session,
+            result.execution,
+            checkpoint.values,
+            result.activeDurationMs,
+        );
+    }
+
+    private toProgress(
+        session: Session,
+        execution: SessionExecution,
+        state: SessionOrchestrationGraphState | null,
+        activeDurationMs: bigint,
+    ): SessionInteractionProgress {
+        const progressStatus =
+            state === null
+                ? this.progressStatusForExecution(execution)
+                : this.progressStatusForState(execution, state);
+
+        return {
+            execution: {
+                completionReason: execution.completionReason,
+                errorCode: execution.errorCode,
+                id: execution.id,
+                revision: execution.revision,
+                status: execution.status,
+            },
+            interaction:
+                state === null
+                    ? null
+                    : {
+                          activeTurn: state.activeTurn,
+                          conversation: state.conversation,
+                          decisions: this.decisionSummaries(state),
+                          pendingTurns: state.pendingTurns,
+                          phase: state.phase,
+                          resolution: state.resolution,
+                      },
+            progressStatus,
+            session: {
+                activeBudgetMs: session.activeBudgetMs.toString(),
+                activeDurationMs: activeDurationMs.toString(),
+                activeTimerStartedAt: session.activeTimerStartedAt?.toISOString() ?? null,
+                id: session.id,
+                revision: session.revision.toString(),
+                status: session.status,
+            },
+        };
+    }
+
+    private decisionSummaries(state: SessionOrchestrationGraphState): ReadonlyArray<{
+        investorDefinitionId: string;
+        outcome: InvestorPosition;
+        rationale: string;
+    }> {
+        return Object.values(state.outcomes).flatMap((outcome) => {
+            const proposal =
+                outcome.status === 'completed' ? outcome.proposal : outcome.lastSuccessfulProposal;
+            return proposal === undefined
+                ? []
+                : [
+                      {
+                          investorDefinitionId: outcome.investorDefinitionId,
+                          outcome: proposal.assessment.currentPosition,
+                          rationale: proposal.assessment.rationale,
+                      },
+                  ];
+        });
+    }
+
+    private progressStatusForExecution(
+        execution: SessionExecution,
+    ): SessionInteractionProgress['progressStatus'] {
+        if (execution.status === 'stale') {
+            return 'stale';
+        }
+        if (execution.status === 'completed') {
+            return execution.completionReason === 'time_expired' ? 'time_expired' : 'completed';
+        }
+        if (execution.status === 'failed') {
+            return 'failed';
+        }
+        if (execution.status === 'paused') {
+            return 'paused';
+        }
+        if (execution.status === 'awaiting_input') {
+            return 'awaiting_input';
+        }
+        return 'preparing';
+    }
+
+    private progressStatusForState(
+        execution: SessionExecution,
+        state: SessionOrchestrationGraphState,
+    ): SessionInteractionProgress['progressStatus'] {
+        const executionStatus = this.progressStatusForExecution(execution);
+        if (
+            executionStatus === 'stale' ||
+            executionStatus === 'completed' ||
+            executionStatus === 'failed' ||
+            executionStatus === 'paused' ||
+            executionStatus === 'time_expired'
+        ) {
+            return executionStatus;
+        }
+        if (state.phase === 'investigation') {
+            return 'investigating';
+        }
+        if (state.phase === 'questioning') {
+            return state.activeTurn === null ? 'questioning' : 'awaiting_input';
+        }
+        if (state.phase === 'resolution') {
+            return 'resolution';
+        }
+        if (state.phase === 'completed') {
+            return 'completed';
+        }
+        if (state.phase === 'failed') {
+            return 'failed';
+        }
+        return 'preparing';
     }
 
     private async executePrepared(
@@ -179,7 +442,25 @@ export class SessionInteractionOrchestrator {
         prepared: PreparedCommand,
         input: SessionGraphInput,
     ): Promise<SessionInteractionCommandResult> {
+        if (prepared.timerExpired) {
+            return this.executeTimeoutPrepared(userId, prepared);
+        }
+
         let state: SessionOrchestrationGraphState;
+        const heartbeat = setInterval(
+            () => {
+                void this.unitOfWork
+                    .run(userId, ({ executions }) =>
+                        executions.renewClaim({
+                            claimToken: prepared.claimToken,
+                            executionId: prepared.execution.id,
+                            leaseSeconds: this.executionLeaseSeconds,
+                        }),
+                    )
+                    .catch(() => undefined);
+            },
+            Math.max(1_000, Math.floor((this.executionLeaseSeconds * 1_000) / 3)),
+        );
         try {
             state = await this.graph.run(
                 input,
@@ -189,11 +470,60 @@ export class SessionInteractionOrchestrator {
                 },
             );
         } catch (error: unknown) {
-            await this.markPaused(userId, prepared.execution);
+            await this.markPaused(userId, prepared.execution, prepared.claimToken);
+            throw error;
+        } finally {
+            clearInterval(heartbeat);
+        }
+
+        try {
+            return await this.commit(userId, prepared, state);
+        } catch (error: unknown) {
+            if (error instanceof SessionGraphResultStaleError) {
+                await this.markStale(userId, prepared.execution, prepared.claimToken);
+            }
+            throw error;
+        }
+    }
+
+    private async executeTimeoutPrepared(
+        userId: string,
+        prepared: PreparedCommand,
+    ): Promise<SessionInteractionCommandResult> {
+        const checkpoint = await this.graph.getCheckpointState(prepared.threadId);
+        if (
+            checkpoint.values.phase === 'completed' ||
+            checkpoint.values.phase === 'resolution' ||
+            (checkpoint.values.phase === 'failed' && checkpoint.values.pendingResponse === null)
+        ) {
+            return this.commit(userId, prepared, checkpoint.values);
+        }
+
+        let state: SessionOrchestrationGraphState;
+        try {
+            state = await this.graph.run(
+                {
+                    command: 'timeout',
+                    context: prepared.snapshot,
+                    presentedDecisionInvestorIds:
+                        checkpoint.values.presentedDecisionInvestorIds ?? [],
+                },
+                { userId },
+                { configurable: { thread_id: prepared.threadId } },
+            );
+        } catch (error: unknown) {
+            await this.markPaused(userId, prepared.execution, prepared.claimToken);
             throw error;
         }
 
-        return this.commit(userId, prepared, state);
+        try {
+            return await this.commit(userId, prepared, state);
+        } catch (error: unknown) {
+            if (error instanceof SessionGraphResultStaleError) {
+                await this.markStale(userId, prepared.execution, prepared.claimToken);
+            }
+            throw error;
+        }
     }
 
     private async prepare(
@@ -206,7 +536,7 @@ export class SessionInteractionOrchestrator {
         const requestDigest = digest(digestInput);
         const checkpointThreadId = `session:${sessionId}:live-interaction`;
         return this.unitOfWork.run(userId, async (repositories) => {
-            const session = await this.findSession(repositories, sessionId, true);
+            let session = await this.findSession(repositories, sessionId, true);
             if (session.status !== 'active' || session.pitchId === null) {
                 throw new SessionStateConflictError();
             }
@@ -224,6 +554,18 @@ export class SessionInteractionOrchestrator {
                 return null;
             }
 
+            if (requestKind === 'founder_response' || requestKind === 'retry') {
+                const paused = await repositories.sessions.updateActiveTimer(
+                    session.id,
+                    session.revision,
+                    'pause',
+                );
+                if (paused === undefined) {
+                    throw new SessionGraphResultStaleError();
+                }
+                session = paused;
+            }
+
             const activeExecutions = (
                 await repositories.executions.listBySessionId(sessionId)
             ).filter(
@@ -236,17 +578,20 @@ export class SessionInteractionOrchestrator {
             if (activeExecutions.length > 0) {
                 throw new SessionExecutionActiveError();
             }
-            const running = await repositories.executions.updateStatus({
+            const claimToken = randomUUID();
+            const running = await repositories.executions.claim({
+                claimToken,
                 executionId: executionResult.execution.id,
                 expectedRevision: executionResult.execution.revision,
-                startedAt: new Date(),
-                status: 'running',
+                leaseSeconds: this.executionLeaseSeconds,
+                status: 'queued',
             });
             if (running === undefined) {
                 throw new SessionExecutionActiveError();
             }
 
             return {
+                claimToken,
                 execution: running,
                 session,
                 snapshot: await this.buildSnapshot(
@@ -255,6 +600,7 @@ export class SessionInteractionOrchestrator {
                     running.id,
                     checkpointThreadId,
                 ),
+                timerExpired: session.activeDurationMs >= session.activeBudgetMs,
                 threadId: checkpointThreadId,
             };
         });
@@ -276,19 +622,101 @@ export class SessionInteractionOrchestrator {
                 throw new SessionStateConflictError();
             }
 
-            const running =
-                execution.status === 'running'
-                    ? execution
-                    : await repositories.executions.updateStatus({
-                          executionId: execution.id,
-                          expectedRevision: execution.revision,
-                          status: 'running',
-                      });
+            const paused = await repositories.sessions.updateActiveTimer(
+                session.id,
+                session.revision,
+                'pause',
+            );
+            if (paused === undefined) {
+                throw new SessionGraphResultStaleError();
+            }
+
+            const claimToken = randomUUID();
+            const running = await repositories.executions.claim({
+                claimToken,
+                executionId: execution.id,
+                expectedRevision: execution.revision,
+                leaseSeconds: this.executionLeaseSeconds,
+                status: execution.status,
+            });
             if (running === undefined) {
                 throw new SessionExecutionActiveError();
             }
 
             return {
+                claimToken,
+                execution: running,
+                session: paused,
+                snapshot: await this.buildSnapshot(
+                    repositories,
+                    paused,
+                    running.id,
+                    checkpointThreadId,
+                ),
+                timerExpired: paused.activeDurationMs >= paused.activeBudgetMs,
+                threadId: checkpointThreadId,
+            };
+        });
+    }
+
+    private async prepareExpiredExecution(
+        userId: string,
+        sessionId: string,
+    ): Promise<PreparedCommand | null> {
+        const checkpointThreadId = `session:${sessionId}:live-interaction`;
+        return this.unitOfWork.run(userId, async (repositories) => {
+            let session = await this.findSession(repositories, sessionId, true);
+            if (session.status !== 'active') {
+                return null;
+            }
+
+            const activeDuration = await repositories.sessions.readActiveDuration(session.id);
+            if (activeDuration === undefined) {
+                throw new SessionNotFoundError();
+            }
+            if (activeDuration < session.activeBudgetMs) {
+                return null;
+            }
+
+            const execution = (await repositories.executions.listBySessionId(session.id))
+                .filter(
+                    ({ claimExpiresAt, status }) =>
+                        status === 'awaiting_input' ||
+                        (status === 'running' &&
+                            claimExpiresAt !== null &&
+                            claimExpiresAt.getTime() <= Date.now()),
+                )
+                .at(-1);
+            if (execution === undefined) {
+                return null;
+            }
+
+            const paused = await repositories.sessions.updateActiveTimer(
+                session.id,
+                session.revision,
+                'pause',
+            );
+            if (paused === undefined) {
+                throw new SessionGraphResultStaleError();
+            }
+            session = paused;
+
+            const claimToken = randomUUID();
+            const claimStatus =
+                execution.status === 'running' ? ('running' as const) : ('awaiting_input' as const);
+            const running = await repositories.executions.claim({
+                claimToken,
+                executionId: execution.id,
+                expectedRevision: execution.revision,
+                leaseSeconds: this.executionLeaseSeconds,
+                status: claimStatus,
+            });
+            if (running === undefined) {
+                return null;
+            }
+
+            return {
+                claimToken,
                 execution: running,
                 session,
                 snapshot: await this.buildSnapshot(
@@ -297,6 +725,7 @@ export class SessionInteractionOrchestrator {
                     running.id,
                     checkpointThreadId,
                 ),
+                timerExpired: true,
                 threadId: checkpointThreadId,
             };
         });
@@ -315,6 +744,7 @@ export class SessionInteractionOrchestrator {
             if (
                 execution === undefined ||
                 execution.status !== 'running' ||
+                execution.claimToken !== prepared.claimToken ||
                 session.revision !== BigInt(prepared.snapshot.sessionRevision)
             ) {
                 throw new SessionGraphResultStaleError();
@@ -361,16 +791,34 @@ export class SessionInteractionOrchestrator {
             const finalEvents = await repositories.events.listBySessionId(session.id);
 
             const changed = newEvents.length + positionChanges.length + decisions.length > 0;
-            const committedSession = changed
+            let committedSession = changed
                 ? await repositories.sessions.advanceRevision(session.id, session.revision)
                 : session;
             if (committedSession === undefined) {
                 throw new SessionGraphResultStaleError();
             }
 
+            if (state.phase === 'questioning' && state.activeTurn !== null) {
+                const timedSession = await repositories.sessions.updateActiveTimer(
+                    committedSession.id,
+                    committedSession.revision,
+                    'start',
+                );
+                if (timedSession === undefined) {
+                    throw new SessionGraphResultStaleError();
+                }
+                committedSession = timedSession;
+            }
+
             const executionStatus = this.executionStatus(state);
             const updatedExecution = await repositories.executions.updateStatus({
-                completionReason: executionStatus === 'completed' ? 'decisions_reached' : null,
+                claimToken: prepared.claimToken,
+                completionReason:
+                    state.resolution?.reason === 'time_expired'
+                        ? 'time_expired'
+                        : executionStatus === 'completed'
+                          ? 'decisions_reached'
+                          : null,
                 completedAt: executionStatus === 'completed' ? new Date() : null,
                 errorCode: this.failureCode(state),
                 expectedRevision: execution.revision,
@@ -615,10 +1063,9 @@ export class SessionInteractionOrchestrator {
         );
         const created: Decision[] = [];
         for (const outcome of Object.values(state.outcomes)) {
-            if (
-                outcome.status !== 'completed' ||
-                decidedInvestors.has(outcome.investorDefinitionId)
-            ) {
+            const proposal =
+                outcome.status === 'completed' ? outcome.proposal : outcome.lastSuccessfulProposal;
+            if (proposal === undefined || decidedInvestors.has(outcome.investorDefinitionId)) {
                 continue;
             }
             const event =
@@ -639,8 +1086,8 @@ export class SessionInteractionOrchestrator {
                 continue;
             }
             const decision = await repositories.decisions.create({
-                outcome: outcome.proposal.assessment.currentPosition,
-                rationale: outcome.proposal.assessment.rationale,
+                outcome: proposal.assessment.currentPosition,
+                rationale: proposal.assessment.rationale,
                 sessionEventId: event.id,
             });
             if (decision !== undefined) {
@@ -651,9 +1098,14 @@ export class SessionInteractionOrchestrator {
         return created;
     }
 
-    private async markPaused(userId: string, execution: SessionExecution): Promise<void> {
+    private async markPaused(
+        userId: string,
+        execution: SessionExecution,
+        claimToken: string,
+    ): Promise<void> {
         await this.unitOfWork.run(userId, async ({ executions }) => {
             await executions.updateStatus({
+                claimToken,
                 errorCode: 'session_graph_interrupted',
                 expectedRevision: execution.revision,
                 executionId: execution.id,
@@ -666,13 +1118,31 @@ export class SessionInteractionOrchestrator {
         userId: string,
         execution: SessionExecution,
         errorCode: string,
+        claimToken?: string,
     ): Promise<void> {
         await this.unitOfWork.run(userId, async ({ executions }) => {
             await executions.updateStatus({
+                ...(claimToken === undefined ? {} : { claimToken }),
                 errorCode,
                 expectedRevision: execution.revision,
                 executionId: execution.id,
                 status: 'failed',
+            });
+        });
+    }
+
+    private async markStale(
+        userId: string,
+        execution: SessionExecution,
+        claimToken: string,
+    ): Promise<void> {
+        await this.unitOfWork.run(userId, async ({ executions }) => {
+            await executions.updateStatus({
+                claimToken,
+                errorCode: 'session_graph_result_stale',
+                expectedRevision: execution.revision,
+                executionId: execution.id,
+                status: 'stale',
             });
         });
     }
@@ -719,6 +1189,9 @@ export class SessionInteractionOrchestrator {
             return 'completed';
         }
         if (state.phase === 'resolution') {
+            if (state.resolution?.reason === 'time_expired') {
+                return 'completed';
+            }
             return Object.values(state.outcomes).some(
                 (outcome) =>
                     outcome.status === 'completed' &&

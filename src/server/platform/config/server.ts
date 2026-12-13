@@ -12,6 +12,7 @@ const serverConfigSchema = z.object({
     OBJECT_STORAGE_REGION: z.string().min(1).default('us-east-1'),
     OBJECT_STORAGE_SECRET_KEY: z.string().min(1).default('change-me-object-store'),
     SESSION_ACTIVE_BUDGET_SECONDS: z.coerce.number().int().positive().default(600),
+    SESSION_EXECUTION_LEASE_SECONDS: z.coerce.number().int().positive().default(120),
 });
 
 export type ServerConfig = z.infer<typeof serverConfigSchema> & DatabaseConfig;
@@ -57,6 +58,7 @@ export function getServerConfig(): ServerConfig {
             OBJECT_STORAGE_REGION: process.env.OBJECT_STORAGE_REGION,
             OBJECT_STORAGE_SECRET_KEY: process.env.OBJECT_STORAGE_SECRET_KEY,
             SESSION_ACTIVE_BUDGET_SECONDS: process.env.SESSION_ACTIVE_BUDGET_SECONDS,
+            SESSION_EXECUTION_LEASE_SECONDS: process.env.SESSION_EXECUTION_LEASE_SECONDS,
         });
     }
 

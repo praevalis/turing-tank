@@ -199,15 +199,23 @@ describe('session repositories integration', () => {
                     requestKind: 'founder_response',
                     sessionId: activeSession.id,
                 });
-                const runningExecution = await executions.updateStatus({
-                    expectedRevision: firstExecution.execution.revision,
+                const runningExecution = await executions.claim({
+                    claimToken: 'claim-token-1',
                     executionId: firstExecution.execution.id,
-                    status: 'running',
+                    expectedRevision: firstExecution.execution.revision,
+                    leaseSeconds: 60,
+                    status: 'queued',
                 });
                 if (runningExecution === undefined) {
                     throw new Error('The live interaction execution did not start.');
                 }
+                const renewedClaim = await executions.renewClaim({
+                    claimToken: 'claim-token-1',
+                    executionId: runningExecution.id,
+                    leaseSeconds: 60,
+                });
                 const completedExecution = await executions.updateStatus({
+                    claimToken: 'claim-token-1',
                     completionReason: 'time_expired',
                     expectedRevision: runningExecution.revision,
                     executionId: runningExecution.id,
@@ -226,6 +234,7 @@ describe('session repositories integration', () => {
                     investorEvent,
                     positionChange,
                     reusedExecution,
+                    renewedClaim,
                     completedExecution,
                     runningExecution,
                     staleUpdate,
@@ -239,9 +248,11 @@ describe('session repositories integration', () => {
         expect(persisted.firstExecution.reused).toBe(false);
         expect(persisted.reusedExecution).toMatchObject({ reused: true });
         expect(persisted.runningExecution).toMatchObject({
+            claimToken: 'claim-token-1',
             status: 'running',
             revision: BigInt(1),
         });
+        expect(persisted.renewedClaim).toBe(true);
         expect(persisted.completedExecution).toMatchObject({
             completionReason: 'time_expired',
             status: 'completed',
