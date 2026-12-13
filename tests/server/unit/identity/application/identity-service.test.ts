@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import type {
+    IdentityRepositorySet,
+    IdentityUnitOfWork,
+} from '@/server/identity/application/identity-ports';
 import { IdentityService } from '@/server/identity/application/identity-service';
 import type {
     AuthSession,
@@ -15,8 +19,6 @@ import type { PasswordHasher } from '@/server/identity/domain/password-hasher';
 import type {
     AuthSessionRepository,
     CredentialRepository,
-    IdentityRepositorySet,
-    IdentityUnitOfWork,
     UserRepository,
 } from '@/server/identity/domain/repositories';
 import type { SessionTokenGenerator } from '@/server/identity/domain/session-token';

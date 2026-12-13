@@ -1,7 +1,7 @@
 import type {
     IdentityRepositorySet,
     IdentityUnitOfWork,
-} from '@/server/identity/domain/repositories';
+} from '@/server/identity/application/identity-ports';
 import { runInTransaction } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
 

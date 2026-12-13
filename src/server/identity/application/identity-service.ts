@@ -4,8 +4,9 @@ import {
     SessionInvalidError,
 } from '@/server/identity/domain/errors';
 import type { PasswordHasher } from '@/server/identity/domain/password-hasher';
-import type { IdentityUnitOfWork } from '@/server/identity/domain/repositories';
 import type { SessionTokenGenerator } from '@/server/identity/domain/session-token';
+
+import type { IdentityUnitOfWork } from './identity-ports';
 
 export interface AuthenticatedSession {
     expiresAt: Date;

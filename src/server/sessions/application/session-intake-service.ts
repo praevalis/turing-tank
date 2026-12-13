@@ -21,7 +21,9 @@ import {
     assertNewDraftSession,
     assertSessionCanSubmit,
 } from '../domain/lifecycle';
-import type { SessionIntakeUnitOfWork, SessionRepository } from '../domain/repositories';
+import type { SessionRepository } from '../domain/repositories';
+
+import type { SessionIntakeUnitOfWork } from './session-intake-ports';
 
 /** Coordinates session-owned draft pitch intake over one database transaction. */
 export class SessionIntakeService {

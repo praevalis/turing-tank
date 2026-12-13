@@ -2,10 +2,10 @@ import type { InvestorDefinitionRepository } from '@/server/investors/domain/rep
 import { KyselyInvestorDefinitionRepository } from '@/server/investors/persistence/investor-definition-repository';
 import { runInAuthenticatedTransaction } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
+import type { SessionUnitOfWork } from '@/server/sessions/application/session-ports';
 import type {
     SessionInvestorDefinitionRepository,
     SessionRepository,
-    SessionUnitOfWork,
 } from '@/server/sessions/domain/repositories';
 
 import type { SessionsDatabase } from './database';

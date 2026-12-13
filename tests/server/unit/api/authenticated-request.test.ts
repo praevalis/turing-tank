@@ -2,11 +2,11 @@ import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runAuthenticatedApiRequest } from '@/app/api/authenticated-request';
+import type { IdentityUnitOfWork } from '@/server/identity/application/identity-ports';
 import { IdentityService } from '@/server/identity/application/identity-service';
 import { createIdentityApplication } from '@/server/identity/composition';
 import type { User } from '@/server/identity/domain/entities';
 import { SessionInvalidError } from '@/server/identity/domain/errors';
-import type { IdentityUnitOfWork } from '@/server/identity/domain/repositories';
 import { Argon2PasswordHasher } from '@/server/identity/security/argon2-password-hasher';
 import { CryptographicSessionTokenGenerator } from '@/server/identity/security/session-token';
 

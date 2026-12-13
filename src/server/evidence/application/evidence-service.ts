@@ -7,7 +7,6 @@ import {
     EvidenceResearchResultInvalidError,
     EvidenceSessionNotFoundError,
 } from '../domain/errors';
-import type { EvidenceRepositorySet, EvidenceUnitOfWork } from '../domain/repositories';
 import { assertClaimCanReceiveEvidence } from '../domain/validation';
 import type { ResearchGateway } from '../research/ports/research-gateway';
 import type {
@@ -16,6 +15,8 @@ import type {
     ResearchResult,
     ResearchScope,
 } from '../research/types';
+
+import type { EvidenceRepositorySet, EvidenceUnitOfWork } from './evidence-ports';
 
 export interface EvidenceCandidateAcceptance {
     candidateIndex: number;

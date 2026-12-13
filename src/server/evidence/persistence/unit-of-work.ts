@@ -1,7 +1,7 @@
 import type {
     EvidenceRepositorySet,
     EvidenceUnitOfWork,
-} from '@/server/evidence/domain/repositories';
+} from '@/server/evidence/application/evidence-ports';
 import { KyselyClaimRepository } from '@/server/pitches/persistence/claim-repository';
 import { runInAuthenticatedTransaction } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';

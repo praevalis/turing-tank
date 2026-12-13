@@ -8,10 +8,8 @@ import { KyselyClaimRepository } from '@/server/pitches/persistence/claim-reposi
 import { KyselyPitchRepository } from '@/server/pitches/persistence/pitch-repository';
 import { runInAuthenticatedTransaction } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
-import type {
-    SessionIntakeUnitOfWork,
-    SessionRepository,
-} from '@/server/sessions/domain/repositories';
+import type { SessionIntakeUnitOfWork } from '@/server/sessions/application/session-intake-ports';
+import type { SessionRepository } from '@/server/sessions/domain/repositories';
 
 import type { SessionsDatabase } from './database';
 import { KyselySessionRepository } from './session-repository';

@@ -1,6 +1,3 @@
-import type { ClaimRepository } from '@/server/pitches/domain/repositories';
-import type { Session } from '@/server/sessions/domain/entities';
-
 import type { EvidenceClaim, EvidenceItem, Source } from './entities';
 import type { EvidenceKind, EvidenceRelationshipKind } from './enums';
 
@@ -127,44 +124,4 @@ export interface EvidenceClaimRepository {
     listByEvidenceItemIds(
         evidenceItemIds: ReadonlyArray<string>,
     ): Promise<ReadonlyArray<EvidenceClaim>>;
-}
-
-export interface EvidenceSessionRepository {
-    /**
-     * Finds a session visible to the authenticated user.
-     *
-     * @param sessionId Session identifier.
-     * @returns The visible session, or undefined when it is inaccessible.
-     */
-    findById(sessionId: string): Promise<Session | undefined>;
-
-    /**
-     * Locks a visible session for a short evidence acceptance transaction.
-     *
-     * @param sessionId Session identifier.
-     * @returns The visible session, or undefined when it is inaccessible.
-     */
-    findByIdForUpdate(sessionId: string): Promise<Session | undefined>;
-}
-
-export interface EvidenceRepositorySet {
-    claims: Pick<ClaimRepository, 'listByPitchId'>;
-    evidenceClaims: EvidenceClaimRepository;
-    evidenceItems: EvidenceItemRepository;
-    sessions: EvidenceSessionRepository;
-    sources: SourceRepository;
-}
-
-export interface EvidenceUnitOfWork {
-    /**
-     * Runs evidence persistence inside an authenticated transaction-scoped database context.
-     *
-     * @param userId Authenticated user identifier.
-     * @param operation Evidence repository operations to execute atomically.
-     * @returns The value returned by the operation after commit.
-     */
-    run<Result>(
-        userId: string,
-        operation: (repositories: EvidenceRepositorySet) => Promise<Result>,
-    ): Promise<Result>;
 }

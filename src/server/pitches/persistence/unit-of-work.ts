@@ -1,4 +1,7 @@
-import type { PitchRepositorySet, PitchUnitOfWork } from '@/server/pitches/domain/repositories';
+import type {
+    PitchRepositorySet,
+    PitchUnitOfWork,
+} from '@/server/pitches/application/pitch-intake-ports';
 import { runInAuthenticatedTransaction } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
 

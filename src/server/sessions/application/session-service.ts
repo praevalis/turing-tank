@@ -2,7 +2,8 @@ import type { InvestorPublicProfile } from '@/server/investors/application/inves
 import type { InvestorDefinition } from '@/server/investors/domain/entities';
 import type { Session, SessionInvestorDefinition } from '@/server/sessions/domain/entities';
 import { selectInvestorPanel } from '@/server/sessions/domain/panel-selection';
-import type { SessionUnitOfWork } from '@/server/sessions/domain/repositories';
+
+import type { SessionUnitOfWork } from './session-ports';
 
 /** Coordinates authenticated session bootstrap and pitch attachment. */
 export class SessionService {

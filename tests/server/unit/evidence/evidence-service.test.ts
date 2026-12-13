@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type {
+    EvidenceRepositorySet,
+    EvidenceUnitOfWork,
+} from '@/server/evidence/application/evidence-ports';
 import {
     EvidenceService,
     type EvidenceRecord,
@@ -8,8 +12,6 @@ import type { EvidenceClaim, EvidenceItem, Source } from '@/server/evidence/doma
 import type {
     EvidenceClaimRepository,
     EvidenceItemRepository,
-    EvidenceRepositorySet,
-    EvidenceUnitOfWork,
     SourceRepository,
 } from '@/server/evidence/domain/repositories';
 import type { ResearchGateway } from '@/server/evidence/research/ports/research-gateway';
@@ -339,12 +341,28 @@ function createRepositories(options: {
     };
 
     return {
-        claims: { listByPitchId: vi.fn(async () => [options.claim]) },
+        claims: {
+            confirmCurrent: vi.fn(async () => []),
+            createMany: vi.fn(async () => 0),
+            createSuccessor: vi.fn(async () => {
+                throw new Error('Not implemented in this fixture.');
+            }),
+            listByPitchId: vi.fn(async () => [options.claim]),
+            reject: vi.fn(async () => {
+                throw new Error('Not implemented in this fixture.');
+            }),
+        },
         evidenceClaims,
         evidenceItems,
         sessions: {
+            activate: vi.fn(async () => session),
+            advanceRevision: vi.fn(async () => session),
+            attachDraftPitch: vi.fn(async () => session),
+            beginReview: vi.fn(async () => session),
+            create: vi.fn(async () => session),
             findById: vi.fn(async () => (sessionVisible ? session : undefined)),
             findByIdForUpdate: vi.fn(async () => (sessionVisible ? session : undefined)),
+            updateActiveTimer: vi.fn(async () => session),
         },
         sources,
     };

@@ -1,5 +1,6 @@
 import type { InvestorDefinition } from '../domain/entities';
-import type { InvestorUnitOfWork } from '../domain/repositories';
+
+import type { InvestorUnitOfWork } from './investor-ports';
 
 export interface InvestorPublicProfile {
     id: string;

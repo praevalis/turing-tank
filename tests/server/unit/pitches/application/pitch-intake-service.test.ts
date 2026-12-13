@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type {
+    PitchRepositorySet,
+    PitchUnitOfWork,
+} from '@/server/pitches/application/pitch-intake-ports';
 import { PitchIntakeService } from '@/server/pitches/application/pitch-intake-service';
 import type { Claim, Pitch } from '@/server/pitches/domain/entities';
 import { ClaimTextEmptyError, DeckMetadataMismatchError } from '@/server/pitches/domain/errors';
@@ -7,8 +11,6 @@ import type {
     AssetRepository,
     ClaimRepository,
     PitchRepository,
-    PitchRepositorySet,
-    PitchUnitOfWork,
 } from '@/server/pitches/domain/repositories';
 import type { ObjectMetadata, ObjectStorage, StoredObject } from '@/server/platform/storage';
 

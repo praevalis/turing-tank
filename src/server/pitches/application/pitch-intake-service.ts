@@ -7,8 +7,10 @@ import {
     DeckMetadataMismatchError,
     PitchNotFoundError,
 } from '@/server/pitches/domain/errors';
-import type { DraftPitchUpdates, PitchUnitOfWork } from '@/server/pitches/domain/repositories';
+import type { DraftPitchUpdates } from '@/server/pitches/domain/repositories';
 import type { ObjectStorage } from '@/server/platform/storage';
+
+import type { PitchUnitOfWork } from './pitch-intake-ports';
 
 export interface PitchReview {
     asset: Asset | undefined;

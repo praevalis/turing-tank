@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { InvestorDefinition } from '@/server/investors/domain/entities';
 import type { InvestorDefinitionRepository } from '@/server/investors/domain/repositories';
+import type { SessionUnitOfWork } from '@/server/sessions/application/session-ports';
 import { SessionService } from '@/server/sessions/application/session-service';
 import type { Session } from '@/server/sessions/domain/entities';
 import type {
     SessionInvestorDefinitionRepository,
     SessionRepository,
-    SessionUnitOfWork,
 } from '@/server/sessions/domain/repositories';
 
 describe('session service', () => {

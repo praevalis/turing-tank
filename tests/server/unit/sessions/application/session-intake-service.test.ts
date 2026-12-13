@@ -9,13 +9,11 @@ import type {
     PitchRepository,
 } from '@/server/pitches/domain/repositories';
 import type { ObjectMetadata, ObjectStorage, StoredObject } from '@/server/platform/storage';
+import type { SessionIntakeUnitOfWork } from '@/server/sessions/application/session-intake-ports';
 import { SessionIntakeService } from '@/server/sessions/application/session-intake-service';
 import type { Session } from '@/server/sessions/domain/entities';
 import { SessionStateConflictError } from '@/server/sessions/domain/errors';
-import type {
-    SessionIntakeUnitOfWork,
-    SessionRepository,
-} from '@/server/sessions/domain/repositories';
+import type { SessionRepository } from '@/server/sessions/domain/repositories';
 
 describe('session intake service', () => {
     it('uses founder text directly without invoking deck extraction', async () => {

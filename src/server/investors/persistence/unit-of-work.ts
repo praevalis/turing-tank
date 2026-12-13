@@ -1,7 +1,8 @@
 import { runInAuthenticatedTransaction } from '@/server/platform/database';
 import type { DatabaseConnection } from '@/server/platform/database';
 
-import type { InvestorDefinitionRepository, InvestorUnitOfWork } from '../domain/repositories';
+import type { InvestorUnitOfWork } from '../application/investor-ports';
+import type { InvestorDefinitionRepository } from '../domain/repositories';
 
 import type { InvestorsDatabase } from './database';
 import { KyselyInvestorDefinitionRepository } from './investor-definition-repository';
